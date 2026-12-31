@@ -21,3 +21,4 @@ example/drupal/vendor/
 example/drupal/web/
 example/nuxt/dist/
 example/nuxt/.nuxt/
+src/templates

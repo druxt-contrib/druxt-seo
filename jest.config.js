@@ -19,7 +19,7 @@ module.exports = {
       lines: 100,
     },
   },
-  coveragePathIgnorePatterns: ['/dist/', '/node_modules/'],
+  coveragePathIgnorePatterns: ['/dist/', '/node_modules/', '/src/templates/'],
   moduleFileExtensions: ['js', 'json', 'vue'],
   modulePathIgnorePatterns: ['/example/'],
   testEnvironment: 'jsdom',
@@ -29,5 +29,5 @@ module.exports = {
     '^.+\\.(mjs)$': 'esbuild-jest',
     '^.+\\.(vue)$': 'vue-jest',
   },
-  transformIgnorePatterns: ['/node_modules/(?!(druxt)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!druxt(-[a-z]+)?/)'],
 }
