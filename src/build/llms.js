@@ -9,9 +9,15 @@ const item = (title, url, description) =>
   `- [${escapeLine(title)}](${linkUrl(url)})` +
   (description ? `: ${escapeLine(description)}` : '')
 
-/** A page's address, with the site's mark for its visits. */
+/** An address with the site's mark for its visits. */
+const marked = (url, query) => {
+  if (!query) return url
+  const [address, ...anchor] = url.split('#')
+  const joined = `${address}${address.includes('?') ? '&' : '?'}${query}`
+  return [joined, ...anchor].join('#')
+}
 const markedUrl = (siteUrl, path, query) =>
-  pageUrl(siteUrl, path) + (query ? `?${query}` : '')
+  marked(pageUrl(siteUrl, path), query)
 
 /** A date as a day, where it is one. */
 const day = (date) => {
@@ -67,7 +73,15 @@ const buildLlms = (
   const linkList = (links) =>
     links
       .map((link) =>
-        item(link.title, absoluteUrl(siteUrl, link.url), link.description)
+        item(
+          link.title,
+          marked(
+            absoluteUrl(siteUrl, link.url),
+            // Another site's analytics are its own.
+            /^\/(?!\/)/.test(link.url) && llms.query
+          ),
+          link.description
+        )
       )
       .join('\n')
   const listed = documents.filter(

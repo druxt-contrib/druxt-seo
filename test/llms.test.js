@@ -246,3 +246,22 @@ test('leaves names and code as people write them', () => {
   )
   expect(buildLlmsFull(site, [document])).toContain('- Uses `<slot>`')
 })
+
+test("marks the site's own links as well, and no others", () => {
+  const site = resolveOptions({
+    siteUrl: 'https://a.test',
+    name: 'A',
+    llms: {
+      query: { from: 'llms' },
+      links: [
+        { title: 'Play', url: '/play' },
+        { title: 'Find', url: '/find?a=b#c' },
+        { title: 'Druxt', url: 'https://druxtjs.org' },
+      ],
+    },
+  })
+  const text = buildLlms(site, [])
+  expect(text).toContain('(https://a.test/play?from=llms)')
+  expect(text).toContain('(https://a.test/find?a=b&from=llms#c)')
+  expect(text).toContain('(https://druxtjs.org)')
+})

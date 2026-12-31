@@ -148,7 +148,7 @@ llms: {
 ```
 
 `query` is for the links in `llms.txt`, and `fullQuery` for those in
-`llms-full.txt`. Only the links to the pages that are listed are marked.
+`llms-full.txt`. The links of `llms.links` are marked too when they start with a `/`.
 
 ## Languages
 
