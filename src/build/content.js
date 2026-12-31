@@ -1,4 +1,3 @@
-const { DruxtClient, getLanguages } = require('druxt')
 const { plainText } = require('../lib/text')
 
 /** Content that has no language belongs to every one. */
@@ -33,7 +32,7 @@ const describe = (field, html) => {
 
 /** A resource as a document, from the fields that every type has. */
 const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
-  const { title, name, path, drupal_internal__nid: nid } = attributes
+  const { title, name, path, changed, drupal_internal__nid: nid } = attributes
   const fields = text
     .map((field) => attributes[field])
     .filter((field) => valuesOf(field).length)
@@ -46,6 +45,7 @@ const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
     description: describe(fields[0], html),
     html,
     lines: [],
+    ...(changed ? { changed } : {}),
   }
 }
 
@@ -61,12 +61,34 @@ const withOwn = (document, own) => {
   }
 }
 
+/** The documents of a site, each with what the files need. */
+const finish = (documents) =>
+  documents
+    .map((document) => ({
+      label: 'Pages',
+      ...document,
+      title: String(document.title ?? ''),
+      description: String(document.description ?? ''),
+      lines: [].concat(document.lines ?? []),
+    }))
+    .filter(({ title, path }) => {
+      const problem = !title
+        ? 'has no title'
+        : !String(path || '').startsWith('/') && 'has no path on the site'
+      if (problem) {
+        console.warn(
+          `[@druxt-contrib/seo] The document "${title || path}" ${problem}, so it is left out.`
+        )
+      }
+      return !problem
+    })
+
 /**
- * The content a site lists, read from Drupal as a visitor sees it: the client
- * is a new one, without the site's own headers, so nothing that is only for
- * some people can reach a public file.
+ * What the files say of a site: the content it lists, read from Drupal as a
+ * visitor sees it, with what the site makes of that, and its home pages.
  *
  * @param {object} options - Options.
+ * @param {object} options.client - How to read Drupal, as in `druxt.js`.
  * @param {string} options.baseUrl - Drupal's address.
  * @param {string} [options.endpoint] - The path of its JSON:API.
  * @param {object} [options.prefixes] - Druxt's URL prefix for each language.
@@ -74,25 +96,36 @@ const withOwn = (document, own) => {
  * @param {object} [options.build] - The Nuxt instance, for which Druxt has
  *   already read Drupal's languages.
  * @param {object[]} options.content - The site's `druxt.seo.content`.
+ * @param {Function} [options.documents] - The site's `druxt.seo.documents`.
  * @param {number} [options.timeout] - Milliseconds to wait for each answer.
- * @returns {Promise<object[]>} Documents, in the order of the options and then
- *   Drupal's own.
+ * @returns {Promise<object>} The `documents`, in the order of the options and
+ *   then Drupal's own, and `homes`, the path of each home page.
  */
-const readContent = async ({
+const readSite = async ({ documents = (found) => found, ...options }) => {
+  const { languages = [], content } = options
+  const { found, homes } =
+    languages.length || content.length
+      ? await readDrupal({ ...options, languages })
+      : { found: [], homes: ['/'] }
+  return { homes, documents: finish(await documents(found)) }
+}
+
+const readDrupal = async ({
+  client,
   baseUrl,
   endpoint,
   prefixes,
-  languages = [],
+  languages,
   build,
   content,
   timeout = 30000,
 }) => {
-  const settings = { ...(endpoint ? { endpoint } : {}), axios: { timeout } }
-  let druxt = new DruxtClient(baseUrl, settings)
+  const settings = { baseUrl, endpoint, timeout }
+  let druxt = client.connect(settings)
   if (languages.length) {
     // Drupal's own prefixes, under the ones that the site sets.
-    const known = await getLanguages(druxt, { endpoint, build, prefixes })
-    druxt = new DruxtClient(baseUrl, {
+    const known = await client.languages(druxt, { endpoint, build, prefixes })
+    druxt = client.connect({
       ...settings,
       prefixes: Object.fromEntries(
         known.map(({ langcode, prefix }) => [langcode, prefix])
@@ -122,8 +155,7 @@ const readContent = async ({
   const readHome = async (prefix) => {
     const url = `${prefix ? `/${prefix}` : ''}/router/translate-path?path=/`
     try {
-      const { data } = await druxt.axios.get(url)
-      return (data.entity || {}).uuid
+      return ((await client.get(druxt, url)).entity || {}).uuid
     } catch {
       // A site with no front page of its own.
       return undefined
@@ -174,7 +206,10 @@ const readContent = async ({
       }
     }
   }
-  return documents
+  const homes = languages.length
+    ? languages.map((langcode) => `/${druxt.urlPrefix(langcode)}`)
+    : ['/']
+  return { found: documents, homes }
 }
 
-module.exports = { readContent }
+module.exports = { readSite }

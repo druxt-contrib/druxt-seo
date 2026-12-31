@@ -2,6 +2,7 @@
 
 - [Every page](#every-page)
 - [A page that says more](#a-page-that-says-more)
+- [Sections](#sections)
 - [Structured data](#structured-data)
 - [Pages of your own](#pages-of-your-own)
 - [Pages to keep out of search](#pages-to-keep-out-of-search)
@@ -14,9 +15,9 @@ The module renders each path that Druxt's router takes, and gives it a head:
 | --------------------------- | --------------------------------------------- |
 | Title                       | Drupal's title, or `title` for the front page |
 | Canonical link and `og:url` | `siteUrl` and the page's path                 |
-| Description                 | `description`                                 |
+| Description                 | [Its section's](#sections), or `description`  |
 | `og:title`, `twitter:title` | The title, with `name` where it isn't there   |
-| `og:image`, `twitter:image` | `card`                                        |
+| `og:image`, `twitter:image` | [Its own card](cards.md), or `card`           |
 | `og:type`, `og:site_name`   | `website`, and `name`                         |
 
 A tag with nothing to say is left out. The front page of a language has the
@@ -28,15 +29,17 @@ has the address of the first of `languages`.
 Call `$druxtSeo.head()` in the `head()` of a component further down the page,
 such as the wrapper of an entity. What it says replaces the tags above.
 
-| Field         | Default              | Description                                      |
-| ------------- | -------------------- | ------------------------------------------------ |
-| `title`       | the site's `title`   | The title of the page                            |
-| `description` | the site's           | Plain text, of up to about 160 characters        |
-| `image`       | the site's `card`    | The address or path of a picture                 |
-| `type`        | `website`            | Its [Open Graph type](https://ogp.me/#types)     |
-| `path`        | the path of the page | The path of its canonical link                   |
-| `robots`      | none                 | What to ask of search engines, such as `noindex` |
-| `graphs`      | none                 | A list of [structured data](#structured-data)    |
+| Field         | Default              | Description                                                           |
+| ------------- | -------------------- | --------------------------------------------------------------------- |
+| `title`       | the site's `title`   | The title of the page                                                 |
+| `description` | the site's           | Plain text, of up to about 160 characters                             |
+| `shareTitle`  | made from the title  | The title on a share card                                             |
+| `image`       | a card               | Its picture, as an address, a path or an object                       |
+| `card`        | none                 | [More facts](cards.md#a-design-of-your-own) that its drawn card shows |
+| `type`        | `website`            | Its [Open Graph type](https://ogp.me/#types)                          |
+| `path`        | the path of the page | The path of its canonical link                                        |
+| `robots`      | none                 | What to ask of search engines, such as `noindex`                      |
+| `graphs`      | none                 | A list of [structured data](#structured-data)                         |
 
 A post with a picture, in `components/druxt/entity/node/article/Default.vue`:
 
@@ -52,6 +55,16 @@ head() {
 }
 ```
 
+The size of a picture goes in the tags when it's known. Pass an object to say it,
+with a description for people who can't see it:
+
+```js
+image: { url: '/tea.jpg', width: 1600, height: 900, alt: 'A cup of green tea' },
+```
+
+`shareTitle` in the options changes how titles read on a share card. With
+`shareTitle: '%s - Example'`, a page called "Tea" is "Tea - Example".
+
 Use the wrapper of the view mode that a page shows, which is `default` unless
 the site chose another. A teaser that sets a head changes the page it's on.
 
@@ -64,6 +77,22 @@ description: this.$druxtSeo.describe(body.summary || body.processed),
 
 Pass each field that you want to keep. One that is left out has the site's
 value, and not the one from the component above.
+
+## Sections
+
+A page that has no description of its own can have the one for its part of the
+site:
+
+```js
+sections: [
+  { path: '/guides', label: 'Guides', description: 'How to brew tea.' },
+  { path: '/shops/*/menu', label: 'Menus' },
+],
+```
+
+A section takes its path and all the paths below it. A `*` stands for one part of
+a path. The first section that fits is used, so put the longest ones first. The
+`label` is drawn on [share cards](cards.md).
 
 ## Structured data
 

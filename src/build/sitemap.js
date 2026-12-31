@@ -1,3 +1,4 @@
+const { isHidden } = require('../lib/head')
 const { pageUrl } = require('../lib/urls')
 
 const escapeXml = (text) =>
@@ -27,7 +28,8 @@ const isExcluded = (path, pattern) =>
     ? path === pattern ||
       // Every path is below the home page, which can be left out alone.
       (pattern !== '/' && path.startsWith(`${pattern.replace(/\/$/, '')}/`))
-    : pattern.test(path)
+    : // `test` starts where it last stopped, for a pattern with a `g`.
+      path.search(pattern) !== -1
 
 /**
  * Whether a page that was generated belongs in the sitemap: one that worked,
@@ -48,9 +50,7 @@ const isListed = ({ route, html, errors = [] }, { siteUrl, sitemap }) => {
   const robots = headTags(html, 'meta').filter(
     ({ name = '' }) => name.toLowerCase() === 'robots'
   )
-  if (robots.some(({ content = '' }) => /\b(noindex|none)\b/i.test(content))) {
-    return false
-  }
+  if (robots.some(({ content }) => isHidden(content))) return false
 
   const canonical = headTags(html, 'link').find(
     ({ rel = '' }) => rel.toLowerCase() === 'canonical'
@@ -65,25 +65,64 @@ const isListed = ({ route, html, errors = [] }, { siteUrl, sitemap }) => {
 }
 
 /**
- * `sitemap.xml`. It has no `lastmod`: a build writes every page again, so it
- * has no true date to give.
+ * The pages of a site that runs on a server, where there is no list of what
+ * was generated: its home pages, its content and what it lists itself.
  *
  * @param {object} options - The module's options.
- * @param {string[]} routes - The routes to list.
+ * @param {object} site - What was read of the site.
+ * @param {string[]} site.homes - The path of each home page.
+ * @param {object[]} site.documents - Its content.
+ * @returns {object[]} Pages, each with a `path` and maybe `changed`.
+ */
+const listPages = ({ sitemap }, { homes, documents }) =>
+  [
+    ...homes.map((path) => ({ path })),
+    ...documents.filter((document) => document.sitemap !== false),
+    ...sitemap.paths.map((path) => ({ path })),
+  ].filter(
+    ({ path }) => !sitemap.exclude.some((pattern) => isExcluded(path, pattern))
+  )
+
+/** The day of a date, in UTC. A wrong one is worse than none. */
+const lastmod = (changed) => {
+  const date = new Date(changed)
+  return changed && !Number.isNaN(date.getTime())
+    ? date.toISOString().slice(0, 10)
+    : ''
+}
+
+/** Each address of some pages once, with the day it changed. */
+const listUrls = ({ siteUrl }, pages) => {
+  const urls = new Map()
+  for (const { path, changed } of pages) {
+    const url = pageUrl(siteUrl, path)
+    urls.set(url, urls.get(url) || lastmod(changed))
+  }
+  return [...urls]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([loc, day]) => ({ loc, ...(day ? { lastmod: day } : {}) }))
+}
+
+/**
+ * `sitemap.xml`. A page has a date only where its content does: a build writes
+ * every page again, so the day of a file says nothing.
+ *
+ * @param {object} options - The module's options.
+ * @param {object[]} pages - The pages, each with a `path` and maybe `changed`.
  * @returns {string} The file.
  */
-const buildSitemap = ({ siteUrl }, routes) => {
-  const urls = new Set(routes.map((route) => pageUrl(siteUrl, route)))
-  return [
+const buildSitemap = (options, pages) =>
+  [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...[...urls]
-      .sort()
-      .map((url) => `  <url><loc>${escapeXml(url)}</loc></url>`),
+    ...listUrls(options, pages).map(
+      ({ loc, lastmod: day }) =>
+        `  <url><loc>${escapeXml(loc)}</loc>` +
+        `${day ? `<lastmod>${day}</lastmod>` : ''}</url>`
+    ),
     '</urlset>',
     '',
   ].join('\n')
-}
 
 /**
  * `robots.txt`. The site's scripts and styles stay open, since a search engine
@@ -102,4 +141,10 @@ const buildRobots = ({ siteUrl, robots }) =>
     '',
   ].join('\n')
 
-module.exports = { buildRobots, buildSitemap, isListed }
+module.exports = {
+  buildRobots,
+  buildSitemap,
+  headTags,
+  isListed,
+  listPages,
+}

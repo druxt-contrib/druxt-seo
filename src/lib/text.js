@@ -57,4 +57,34 @@ const wordsFor = (words, path = '') =>
     ? words
     : words[path.split('/')[1]] || Object.values(words)[0]
 
-module.exports = { plainText, shortDescription, wordsFor }
+/**
+ * The section of a site that a path is in: the first one listed that fits. A
+ * `*` in a section's path stands for any one part of it.
+ *
+ * @param {object[]} sections - The site's sections.
+ * @param {string} path - The path of a page.
+ * @returns {object} The section, empty for a path outside them all.
+ */
+const sectionOf = (sections, path) => {
+  const parts = String(path || '')
+    .split('/')
+    .filter(Boolean)
+  return (
+    sections.find((section) =>
+      section.path
+        .split('/')
+        .filter(Boolean)
+        .every((part, index) =>
+          part === '*' ? parts[index] : part === parts[index]
+        )
+    ) || {}
+  )
+}
+
+module.exports = {
+  decode,
+  plainText,
+  sectionOf,
+  shortDescription,
+  wordsFor,
+}

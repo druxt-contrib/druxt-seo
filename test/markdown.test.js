@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-const { escapeText, toMarkdown } = require('../src/build/markdown')
+const { escapeLine, toMarkdown } = require('../src/build/markdown')
 
 const siteUrl = 'https://a.test'
 
@@ -62,7 +62,39 @@ test('a link with no text is left out', () => {
 })
 
 test('text is not read as Markdown', () => {
-  expect(escapeText('Tea [hot] *now* <b>')).toBe(
+  expect(escapeLine('Tea [hot] *now* <b>')).toBe(
     'Tea \\[hot\\] \\*now\\* \\<b>'
   )
+})
+
+describe('Markdown from a site', () => {
+  const { siteMarkdown } = require('../src/build/markdown')
+  const md = (text) =>
+    siteMarkdown(text, { siteUrl: 'https://a.test/shop', headingOffset: 2 })
+
+  test('has full addresses, for links and pictures', () => {
+    expect(md('[a](/tea) ![b](/b.png "B") [c](<//c.test/c>) [d](#d)')).toBe(
+      '[a](https://a.test/shop/tea) ![b](https://a.test/shop/b.png "B") [c](<//c.test/c>) [d](#d)'
+    )
+    expect(md('[a]: /tea')).toBe('[a]: https://a.test/shop/tea')
+  })
+
+  test('has its headings under the title of the page', () => {
+    expect(md('# One\n\n## Two\n\n##### Five\n\n#hash')).toBe(
+      '### One\n\n#### Two\n\n###### Five\n\n#hash'
+    )
+  })
+
+  test('keeps code as it was typed', () => {
+    const code = '```sh\n# not a heading\n[a](/tea)\n```'
+    const nested = '````md\n```\n# x\n```\n# y\n````'
+    const tilde = '~~~\n# x\n```\n~~~'
+    for (const each of [code, nested, tilde]) expect(md(each)).toBe(each)
+    expect(md(`${code}\n\n# After`)).toBe(`${code}\n\n### After`)
+    expect(md('Use `[a](/tea)` here')).toBe('Use `[a](/tea)` here')
+  })
+
+  test('closes code that was left open, which would take in the next page', () => {
+    expect(md('Text\n\n````js\nlet a')).toBe('Text\n\n````js\nlet a\n````')
+  })
 })

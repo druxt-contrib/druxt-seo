@@ -2,6 +2,7 @@
 
 - [The build stops](#the-build-stops)
 - [Share tags](#share-tags)
+- [Share cards](#share-cards)
 - [The sitemap](#the-sitemap)
 - [llms.txt](#llmstxt)
 
@@ -29,6 +30,17 @@ knows of a page. Its wrapper can [say more](heads.md#a-page-that-says-more).
 **A page has the title of something else.** Another component on it sets a
 head too. Move that to the wrapper of the view mode that has a page of its own.
 
+## Share cards
+
+**The build asks for `satori`.** Install the two packages that
+[draw them](cards.md#turn-them-on).
+
+**The build says that a font lacks letters.** Add
+[one that has them](cards.md#other-alphabets).
+
+**A card is a 404 on a site that runs.** The server draws a card for a page that
+opens without an error or a redirect, and has no picture of its own.
+
 ## The sitemap
 
 **A page is missing.** Look at the page's source. It has to have a canonical
@@ -36,6 +48,9 @@ link to its own address, and no `noindex`.
 
 **A page in `pages/` is missing.** It has no canonical link until
 [it asks for a head](heads.md#pages-of-your-own).
+
+**It's a 503.** The server couldn't read Drupal, and has no earlier copy. Its log
+says why. It asks again after 30 seconds.
 
 **It's an old one.** The site has a `sitemap.xml` in `static/`.
 

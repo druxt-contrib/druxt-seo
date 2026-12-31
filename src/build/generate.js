@@ -1,7 +1,7 @@
 const { existsSync, promises: fs } = require('fs')
-const { join } = require('path')
+const { dirname, join, relative } = require('path')
 const { pageUrl } = require('../lib/urls')
-const { readContent } = require('./content')
+const { cardOf, documentOf } = require('./cards')
 const { buildLlms, buildLlmsFull } = require('./llms')
 const { buildRobots, buildSitemap, isListed } = require('./sitemap')
 
@@ -12,32 +12,28 @@ const { buildRobots, buildSitemap, isListed } = require('./sitemap')
  * @param {object} nuxt - The Nuxt instance.
  * @param {object} site - The site's Nuxt options.
  * @param {object} options - The module's options.
+ * @param {object} files - Reads the site and draws cards, from `createFiles`.
  */
-module.exports = (nuxt, site, options) => {
-  const { baseUrl, endpoint, prefixes } = site.druxt
-  const { siteUrl, languages, content } = options
+module.exports = (nuxt, site, options, files) => {
+  const { siteUrl } = options
+  const hasText = Boolean(options.content.length || options.documents)
   let documents
   let rendered
   let listed
+  let cards
 
   nuxt.hook('generate:before', () => {
     documents = []
     rendered = new Map()
     listed = []
+    cards = new Map()
   })
 
   // An error here stops the build. Files with half of the content would go
   // live without anyone knowing.
   nuxt.hook('generate:extendRoutes', async (routes) => {
-    if (!content.length) return
-    documents = await readContent({
-      baseUrl,
-      endpoint,
-      prefixes,
-      languages,
-      build: nuxt,
-      content,
-    })
+    if (!hasText) return
+    documents = (await files.read()).documents
     const known = new Set(routes.map(({ route }) => pageUrl(siteUrl, route)))
     for (const { path } of documents) {
       const url = pageUrl(siteUrl, path)
@@ -55,12 +51,40 @@ module.exports = (nuxt, site, options) => {
     rendered.set(page.route, page)
   })
   nuxt.hook('generate:routeCreated', ({ route }) => {
-    if (isListed(rendered.get(route), options)) listed.push(route)
+    const page = rendered.get(route)
+    if (isListed(page, options)) listed.push(route)
+    const card = options.cards && cardOf(page.html, options)
+    if (card) cards.set(card.address, card)
     rendered.delete(route)
   })
 
+  /** A picture for each page that names one. */
+  const drawCards = async () => {
+    const folder = join(site.generate.dir, 'og')
+    let count = 0
+    for (const card of cards.values()) {
+      // A host decodes the address of a file before it looks for it.
+      const name = decodeURIComponent(card.address.split('?')[0])
+      const file = join(site.generate.dir, name)
+      if (relative(folder, file).startsWith('..')) {
+        console.warn(
+          `[@druxt-contrib/seo] No card for ${card.path}, which has no place among the others.`
+        )
+        continue
+      }
+      // The site's own, from its `static/` folder.
+      if (existsSync(file)) continue
+      const document = documentOf(documents, card.path)
+      await fs.mkdir(dirname(file), { recursive: true })
+      await fs.writeFile(file, await files.draw({ ...card, document }))
+      count++
+    }
+    return count
+  }
+
   nuxt.hook('generate:done', async () => {
     // Nothing is listed at an address that has no page.
+    const found = documents
     const pages = new Set(listed.map((route) => pageUrl(siteUrl, route)))
     const isPage = ({ path }) => pages.has(pageUrl(siteUrl, path))
     const missing = documents.filter((document) => !isPage(document))
@@ -72,10 +96,22 @@ module.exports = (nuxt, site, options) => {
           .join(', ')}`
       )
     }
-    const files = {
+    const hidden = new Set(
+      found
+        .filter(({ sitemap }) => sitemap === false)
+        .map(({ path }) => pageUrl(siteUrl, path))
+    )
+    const listing = listed
+      .filter((route) => !hidden.has(pageUrl(siteUrl, route)))
+      .map((path) => ({ path }))
+    const texts = {
       'robots.txt': buildRobots(options),
-      'sitemap.xml': buildSitemap(options, listed),
-      ...(content.length
+      'sitemap.xml': buildSitemap(options, [
+        ...listing,
+        // Listed already, and here for the day each one changed.
+        ...documents.filter(({ sitemap }) => sitemap !== false),
+      ]),
+      ...(hasText
         ? {
             'llms.txt': buildLlms(options, documents),
             'llms-full.txt': buildLlmsFull(options, documents),
@@ -83,7 +119,7 @@ module.exports = (nuxt, site, options) => {
         : {}),
     }
     const written = []
-    for (const [name, text] of Object.entries(files)) {
+    for (const [name, text] of Object.entries(texts)) {
       if (existsSync(join(site.srcDir, site.dir.static, name))) {
         console.warn(
           `[@druxt-contrib/seo] ${site.dir.static}/${name} is the site's own, so it is kept.`
@@ -93,8 +129,11 @@ module.exports = (nuxt, site, options) => {
       await fs.writeFile(join(site.generate.dir, name), text)
       written.push(name)
     }
+    const drawn = await drawCards()
+    files.close()
     console.info(
-      `[@druxt-contrib/seo] Wrote ${written.join(', ')}: ${listed.length} pages, ${documents.length} with their text.`
+      `[@druxt-contrib/seo] Wrote ${written.join(', ')}: ${listing.length} pages, ${documents.length} with their text` +
+        `${options.cards ? `, and ${drawn} share cards` : ''}.`
     )
   })
 }

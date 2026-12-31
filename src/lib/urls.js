@@ -44,4 +44,55 @@ const absoluteUrl = (siteUrl, url) => {
 const linkUrl = (url) =>
   url.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
 
-module.exports = { absoluteUrl, linkUrl, pageUrl }
+/**
+ * A short mark of some text (FNV-1a), the same on the server and in a browser.
+ *
+ * @param {string} text - Any text.
+ * @returns {string} The mark.
+ */
+const fingerprint = (text) => {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0
+  }
+  return hash.toString(36)
+}
+
+/** Where the drawn cards are, under the site's address. */
+const CARDS = '/og'
+
+/**
+ * The address of the card that is drawn for a page. A service that shows a
+ * shared link keeps its picture by address, so `facts` go in as a mark: a card
+ * that changes has a new one.
+ *
+ * @param {string} siteUrl - The site's own address.
+ * @param {string} path - The page's path.
+ * @param {string[]} facts - What the card shows.
+ * @returns {string} The card's full address.
+ */
+const cardUrl = (siteUrl, path, facts) => {
+  const page = pageUrl('', path)
+  const mark = fingerprint(facts.join('\n'))
+  return `${siteUrl}${CARDS}${page === '/' ? '/index' : page}.png?v=${mark}`
+}
+
+/**
+ * The path of the page that a card is for.
+ *
+ * @param {string} pathname - The card's path on the site, without its mark.
+ * @returns {string|undefined} The page's path; nothing for another file.
+ */
+const cardPage = (pathname) => {
+  const [, page] = pathname.match(/^\/og(\/.+)\.png$/) || []
+  return page === '/index' ? '/' : page
+}
+
+module.exports = {
+  absoluteUrl,
+  cardPage,
+  cardUrl,
+  fingerprint,
+  linkUrl,
+  pageUrl,
+}

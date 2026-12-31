@@ -12,6 +12,7 @@ const {
 const { tmpdir } = require('os')
 const { join } = require('path')
 const SeoModule = require('../src')
+const { buildHead } = require('../src/lib/head')
 const { pageUrl } = require('../src/lib/urls')
 const startDrupal = require('./drupal')
 
@@ -53,8 +54,9 @@ const seo = {
 /** The module in a site, and what `nuxt generate` calls. */
 const setUp = (options = seo, druxt = {}) => {
   const hooks = {}
-  SeoModule.call({
+  const site = {
     options: {
+      rootDir: dir,
       build: {},
       buildDir: join(dir, '.nuxt'),
       srcDir: dir,
@@ -64,8 +66,11 @@ const setUp = (options = seo, druxt = {}) => {
     },
     nuxt: { hook: (name, fn) => (hooks[name] = fn) },
     addPlugin: () => {},
+    addServerMiddleware: () => {},
     extendRoutes: () => {},
-  })
+  }
+  SeoModule.call(site)
+  const { druxtSeo } = site.options.publicRuntimeConfig
   /** Writes these pages, as Nuxt does: known ones and those a module adds. */
   return async (known, { excluded = [], failed = [], empty = [] } = {}) => {
     const routes = known.map((route) => ({ route, payload: null }))
@@ -77,7 +82,15 @@ const setUp = (options = seo, druxt = {}) => {
         route,
         errors: failed.includes(route) ? [{ error: new Error('404') }] : [],
         // Nuxt writes a page with no head for a redirect.
-        html: empty.includes(route) ? '' : `<head>${link}</head>`,
+        html: empty.includes(route)
+          ? ''
+          : `<head>${link}${buildHead(druxtSeo, { path: route, title: route })
+              .meta.filter((meta) => meta.property)
+              .map(
+                (meta) =>
+                  `<meta property="${meta.property}" content="${meta.content}">`
+              )
+              .join('')}</head>`,
       }
       await hooks['generate:page'](page)
       if (excluded.includes(route)) continue
@@ -109,6 +122,65 @@ test('writes the four files', async () => {
     '<loc>https://a.test/tea</loc>',
   ])
   expect(read('robots.txt')).toContain('Sitemap: https://a.test/sitemap.xml')
+})
+
+test("has the pages of the site's own, beside Drupal's", async () => {
+  const documents = (found) => [
+    { path: '/guide', title: 'Guide', changed: '2026-12-22T00:00:00Z' },
+    ...found.filter(({ title }) => title === 'Tea'),
+  ]
+  expect(await setUp({ ...seo, documents })(['/'])).toEqual([
+    '/',
+    '/guide',
+    '/tea',
+  ])
+  expect(read('sitemap.xml')).toContain(
+    '<loc>https://a.test/guide</loc><lastmod>2026-12-22</lastmod>'
+  )
+  expect(read('llms.txt')).toContain('- [Guide](https://a.test/guide)')
+})
+
+test('leaves out of the sitemap what a document says to', async () => {
+  const documents = () => [{ path: '/a', title: 'A', sitemap: false }]
+  await setUp({ ...seo, documents })(['/'])
+  expect(read('sitemap.xml')).not.toContain('https://a.test/a<')
+  expect(read('llms.txt')).toContain('https://a.test/a')
+})
+
+describe('share cards', () => {
+  const cards = { ...seo, cards: true }
+
+  test('are drawn for each page that names one', async () => {
+    await setUp(cards)(['/'], { excluded: ['/té'] })
+    expect(readdirSync(join(dir, 'dist/og')).sort()).toEqual([
+      'index.png',
+      'tea.png',
+    ])
+    expect(read('og/tea.png')).toContain('PNG')
+  })
+
+  test('leave a file of the site as it is', async () => {
+    mkdirSync(join(dir, 'dist/og'))
+    writeFileSync(join(dir, 'dist/og/tea.png'), 'mine')
+    await setUp(cards)(['/'])
+    expect(read('og/tea.png')).toBe('mine')
+  })
+
+  test('stop the build when one cannot be drawn', async () => {
+    writeFileSync(
+      join(dir, 'card.js'),
+      'module.exports = () => { throw new Error("no ink") }'
+    )
+    const generate = setUp({ ...seo, cards: { design: './card.js' } })
+    await expect(generate(['/'])).rejects.toThrow('no ink')
+  })
+
+  test('never leave the folder they are for', async () => {
+    const documents = () => [{ path: '/..%2F..%2F_escape', title: 'Out' }]
+    await setUp({ ...cards, documents })(['/'])
+    expect(readdirSync(dir).sort()).toEqual(['dist', 'static'])
+    expect(log[0].mock.calls.join()).toContain('escape')
+  })
 })
 
 test("leaves out of the sitemap a page that wasn't written", async () => {

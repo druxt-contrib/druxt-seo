@@ -1,0 +1,103 @@
+const { fork } = require('child_process')
+const { join } = require('path')
+
+/**
+ * Draws share cards.
+ *
+ * @param {object} config - From `resolveCards`.
+ * @param {object} [options] - Options.
+ * @param {number} [options.timeout] - Milliseconds to wait for a card.
+ * @param {number} [options.idle] - Milliseconds without a card after which
+ *   its process ends.
+ * @param {Function} [options.warn] - Takes a line about a card.
+ * @returns {object} `draw(page)`, which gives a PNG, and `close()`.
+ */
+const createPainter = (
+  config,
+  {
+    timeout = 30000,
+    idle = 60000,
+    warn = (line) => console.warn(`[@druxt-contrib/seo] ${line}`),
+  } = {}
+) => {
+  let child
+  let sleep
+  let count = 0
+  const jobs = new Map()
+
+  const close = () => {
+    clearTimeout(sleep)
+    if (child) child.kill('SIGKILL')
+    child = undefined
+  }
+
+  const start = () => {
+    const started = fork(join(__dirname, 'worker.js'), [], {
+      // Not the site's own flags, such as a port to debug on.
+      execArgv: [],
+      serialization: 'advanced',
+    })
+    started.on('message', ({ id, error, picture, missing }) => {
+      const job = jobs.get(id)
+      if (!job) return
+      if (error) return job.end(new Error(error))
+      if (missing) {
+        warn(
+          `The card of ${job.page.path} has letters that no font has: ${missing}. Add one that has them to druxt.seo.cards.fonts.`
+        )
+      }
+      job.end(undefined, Buffer.from(picture))
+    })
+    const fail = (error) => {
+      if (child === started) child = undefined
+      for (const job of jobs.values()) {
+        if (job.child === started) job.end(error)
+      }
+    }
+    started.on('error', fail)
+    started.on('exit', () =>
+      fail(new Error('The process that draws cards ended.'))
+    )
+    started.send({ config })
+    return started
+  }
+
+  /** A site can end while this waits for work, but not while it draws. */
+  const rest = () => {
+    if (jobs.size || !child) return
+    child.unref()
+    child.channel.unref()
+    sleep = setTimeout(close, idle)
+    sleep.unref()
+  }
+
+  const draw = (page) =>
+    new Promise((resolve, reject) => {
+      clearTimeout(sleep)
+      child = child || start()
+      child.ref()
+      child.channel.ref()
+      const id = ++count
+      const timer = setTimeout(() => {
+        job.end(new Error(`It took more than ${timeout / 1000} seconds.`))
+        close()
+      }, timeout)
+      const job = {
+        page,
+        child,
+        end: (error, picture) => {
+          clearTimeout(timer)
+          jobs.delete(id)
+          if (error) reject(error)
+          else resolve(picture)
+          rest()
+        },
+      }
+      jobs.set(id, job)
+      child.send({ id, page })
+    })
+
+  return { draw, close }
+}
+
+module.exports = { createPainter }

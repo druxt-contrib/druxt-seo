@@ -7,7 +7,7 @@
  * and where the README already links them in this order. Anything not listed
  * follows, alphabetically, so adding a page cannot make it invisible.
  */
-export const ORDER = ['heads', 'files', 'options', 'troubleshooting']
+export const ORDER = ['heads', 'cards', 'files', 'options', 'troubleshooting']
 
 /*
  * The landing page is the repository's README, staged as `index`. It is a page

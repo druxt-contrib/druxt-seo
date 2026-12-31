@@ -192,3 +192,133 @@ describe('$druxtSeo.head', () => {
     expect(canonical(seo.head({ path: '/' }))).toBe('https://a.test/')
   })
 })
+
+describe('a share title', () => {
+  const title = (seo, page) =>
+    meta(
+      buildHead(
+        resolveOptions({ siteUrl: 'https://a.test', name: 'Shop', ...seo }),
+        { path: '/', ...page }
+      ),
+      'og:title'
+    )
+
+  test('names the site in its own way', () => {
+    const seo = { shareTitle: '%s - The Shop' }
+    expect(title(seo, { title: 'Tea' })).toBe('Tea - The Shop')
+    // Not a pattern: what is in a title is only text.
+    expect(title(seo, { title: "$& $' 100%" })).toBe("$& $' 100% - The Shop")
+  })
+
+  test('is what the page says it is', () => {
+    expect(title({}, { title: 'Tea', shareTitle: 'Only tea' })).toBe('Only tea')
+  })
+})
+
+describe('a section of a site', () => {
+  const sections = [
+    { path: '/api/*/components', label: 'Components', description: 'Parts.' },
+    { path: '/api', label: 'API', description: 'Reference.' },
+    { path: '/es/api', description: { es: 'Referencia.' } },
+    { path: '/plain' },
+  ]
+  const site = resolveOptions({
+    siteUrl: 'https://a.test',
+    name: 'Shop',
+    description: 'All the tea.',
+    sections,
+  })
+  const description = (path, page) =>
+    meta(buildHead(site, { path, ...page }), 'description')
+
+  test.each([
+    ['/api', 'Reference.'],
+    ['/api/', 'Reference.'],
+    ['/api/menu/mixins', 'Reference.'],
+    ['/api/menu/components/tree', 'Parts.'],
+    ['/es/api/menu', 'Referencia.'],
+    ['/apis', 'All the tea.'],
+    ['/plain', 'All the tea.'],
+    ['/', 'All the tea.'],
+  ])('describes %s, which has no description', (path, expected) => {
+    expect(description(path)).toBe(expected)
+  })
+
+  test('leaves a page its own description', () => {
+    expect(description('/api', { description: 'Mine.' })).toBe('Mine.')
+  })
+})
+
+describe('a picture', () => {
+  const head = (image, seo = options) => buildHead(seo, { path: '/', image })
+
+  test('can have a size and a text of its own', () => {
+    const image = { url: '/a.png', width: 800, height: 400, alt: 'A teapot' }
+    for (const seo of [options, bare]) {
+      const own = head(image, seo)
+      expect(meta(own, 'og:image')).toBe('https://a.test/a.png')
+      expect(entry(own, 'og:image:width')).toMatchObject({
+        content: '800',
+        skip: false,
+      })
+      expect(entry(own, 'og:image:height').content).toBe('400')
+      expect(meta(own, 'og:image:alt')).toBe('A teapot')
+      expect(meta(own, 'twitter:image:alt')).toBe('A teapot')
+    }
+  })
+
+  test('has no size where the site does not know it', () => {
+    for (const seo of [options, bare]) {
+      expect(entry(head('/a.png', seo), 'og:image:width').skip).toBe(true)
+    }
+  })
+
+  test('that is not there leaves the card of the site, or nothing', () => {
+    for (const none of [undefined, '', {}, { url: undefined }]) {
+      expect(meta(head(none), 'og:image')).toBe('https://a.test/og/site.png')
+      expect(entry(head(none, bare), 'og:image')).toBeUndefined()
+      expect(entry(head(none, bare), 'og:image:width')).toBeUndefined()
+    }
+  })
+})
+
+describe('a card that is drawn', () => {
+  const drawn = { ...options, cards: 'v1' }
+  const address = (page, seo = drawn) =>
+    meta(
+      buildHead(seo, { path: '/blog/té', title: 'Tea', ...page }),
+      'og:image'
+    )
+
+  test("has the page's own address, and the size of a card", () => {
+    expect(address()).toMatch(
+      /^https:\/\/a\.test\/og\/blog\/t%C3%A9\.png\?v=[\da-z]+$/
+    )
+    expect(address({ path: '/' })).toMatch(/\/og\/index\.png\?v=/)
+    const head = buildHead({ ...bare, cards: 'v1' }, { path: '/' })
+    expect(entry(head, 'og:image:width')).toMatchObject({
+      content: '1200',
+      skip: false,
+    })
+  })
+
+  test('has another address when what it shows changes', () => {
+    const others = [
+      address({ title: 'Coffee' }),
+      address({ description: 'New.' }),
+      address({ card: ['2 kg'] }),
+      address({}, { ...drawn, cards: 'v2' }),
+      address({}, { ...drawn, sections: [{ path: '/blog', label: 'Blog' }] }),
+    ]
+    expect(new Set([address(), ...others]).size).toBe(6)
+    expect(address()).toBe(address({ type: 'article' }))
+  })
+
+  test("gives way to the page's own picture", () => {
+    expect(address({ image: '/tea.jpg' })).toBe('https://a.test/tea.jpg')
+  })
+
+  test("isn't drawn for a page that stays out of search", () => {
+    expect(address({ robots: 'noindex' })).toBe('https://a.test/og/site.png')
+  })
+})

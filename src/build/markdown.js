@@ -22,7 +22,18 @@ const addressOf = (href, siteUrl) => {
  * @returns {string} Markdown.
  */
 const escapeText = (text) =>
-  TurndownService.prototype.escape(text).replace(/</g, '\\<')
+  TurndownService.prototype
+    .escape(text)
+    .replace(/</g, '\\<')
+    // One inside a word, as in `max_age`, means nothing.
+    .replace(/(?<=[\p{L}\p{N}])\\_(?=[\p{L}\p{N}])/gu, '_')
+
+/** A line of plain text, such as a title, that may have `code` in it. */
+const escapeLine = (text) =>
+  text
+    .split(/(`[^`]+`)/)
+    .map((part, index) => (index % 2 ? part : escapeText(part)))
+    .join('')
 
 /**
  * Drupal's HTML as Markdown, with full addresses, since the file is read away
@@ -80,4 +91,52 @@ const toMarkdown = (html, { siteUrl, headingOffset = 0 }) => {
     .trim()
 }
 
-module.exports = { escapeText, toMarkdown }
+/** Links of a line outside its code, with full addresses. */
+const fullLinks = (line, siteUrl) =>
+  line
+    .split(/(`+[^`]*`+)/)
+    .map((part, index) =>
+      index % 2
+        ? part
+        : part
+            .replace(/(\]\(<?)(?=\/(?!\/))/g, (all) => all + siteUrl)
+            .replace(/^(\s*\[[^\]]+\]:\s*)(?=\/(?!\/))/, (all) => all + siteUrl)
+    )
+    .join('')
+
+/**
+ * Markdown that a site already has, to go in a file of many pages: with full
+ * addresses, its headings further down, and no code left open at the end. Code
+ * is kept as it was typed.
+ *
+ * @param {string} text - Markdown.
+ * @param {object} options - Options.
+ * @param {string} options.siteUrl - The site's own address.
+ * @param {number} options.headingOffset - Levels to put headings down by.
+ * @returns {string} Markdown.
+ */
+const siteMarkdown = (text, { siteUrl, headingOffset }) => {
+  let open = ''
+  const lines = text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => {
+      const [, fence, rest] = line.match(/^\s*(`{3,}|~{3,})(.*)$/) || []
+      if (open) {
+        const closes = fence && fence.startsWith(open) && !rest.trim()
+        if (closes) open = ''
+        return line
+      }
+      // A line such as ```x``` is code on one line, and opens nothing.
+      if (fence && !(fence[0] === '`' && rest.includes('`'))) {
+        open = fence
+        return line
+      }
+      return fullLinks(line, siteUrl).replace(/^#{1,6}(?=\s)/, (marks) =>
+        '#'.repeat(Math.min(marks.length + headingOffset, 6))
+      )
+    })
+  return [...lines, ...(open ? [open] : [])].join('\n')
+}
+
+module.exports = { escapeLine, siteMarkdown, toMarkdown }

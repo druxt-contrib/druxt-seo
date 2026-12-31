@@ -1,7 +1,8 @@
 /**
  * @jest-environment node
  */
-const { readContent } = require('../src/build/content')
+const { readSite } = require('../src/build/content')
+const druxt = require('../src/build/druxt')
 const startDrupal = require('./drupal')
 
 let drupal
@@ -26,7 +27,9 @@ const node = (id, attributes, type = 'node--article') => ({
   },
 })
 const blog = { type: 'node--article', label: 'Blog' }
-const read = (options) => readContent({ baseUrl: drupal.baseUrl, ...options })
+const readAll = (options) =>
+  readSite({ client: druxt, baseUrl: drupal.baseUrl, content: [], ...options })
+const read = async (options) => (await readAll(options)).documents
 const lists = () =>
   drupal.requests.filter(({ url }) => /jsonapi\/./.test(url.pathname))
 
@@ -330,4 +333,62 @@ describe('stops, and names the type, when Drupal', () => {
     drupal = await startDrupal({ 'node--page': [] })
     await expect(read({ content: [blog] })).rejects.toThrow('node--article')
   })
+})
+
+test('has the day that Drupal last changed an item', async () => {
+  const changed = '2026-12-22T09:55:47+00:00'
+  drupal = await startDrupal({ 'node--article': [node(1, { changed })] })
+  expect(await read({ content: [blog] })).toMatchObject([{ changed }])
+})
+
+describe('the documents of a site', () => {
+  test("are what it makes of Drupal's", async () => {
+    drupal = await startDrupal({ 'node--article': [node(1), node(2)] })
+    const documents = jest.fn(async ([first]) => [
+      { path: '/guide/', title: 'Guide', markdown: '# Hi', label: 'Guide' },
+      first,
+    ])
+    const found = await read({ content: [blog], documents })
+    expect(documents.mock.calls[0][0]).toHaveLength(2)
+    expect(found.map(({ path }) => path)).toEqual(['/guide/', '/post-1'])
+    expect(found[0]).toEqual({
+      path: '/guide/',
+      title: 'Guide',
+      description: '',
+      label: 'Guide',
+      lines: [],
+      markdown: '# Hi',
+    })
+  })
+
+  test('need no Drupal where the site has them all', async () => {
+    drupal = await startDrupal({})
+    const documents = () => [{ path: '/a', title: 'A' }]
+    const site = await readAll({ documents })
+    expect(site.homes).toEqual(['/'])
+    expect(site.documents).toMatchObject([{ path: '/a', label: 'Pages' }])
+    expect(drupal.requests).toEqual([])
+  })
+
+  test('are left out where they have no title or path, with a warning', async () => {
+    drupal = await startDrupal({})
+    const documents = () => [
+      { path: '/a' },
+      { title: 'B' },
+      { title: 'C', path: 'https://c.test/' },
+      { title: 'D', path: '/d' },
+    ]
+    expect(await read({ documents })).toMatchObject([{ title: 'D' }])
+    expect(warnings).toHaveBeenCalledTimes(3)
+    expect(warnings.mock.calls.join()).toContain('"C"')
+  })
+})
+
+test('there is a home page for each language', async () => {
+  drupal = await startDrupal(
+    { 'node--article': [] },
+    { languages: { en: '', es: 'es' } }
+  )
+  const { homes } = await readAll({ languages: ['en', 'es'] })
+  expect(homes).toEqual(['/', '/es'])
 })

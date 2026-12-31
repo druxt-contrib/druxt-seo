@@ -143,3 +143,106 @@ Source: https://a.test/es/te
 Caliente.
 `)
 })
+
+describe('a site that marks its links', () => {
+  const marked = resolveOptions({
+    siteUrl: 'https://a.test',
+    name: 'Shop',
+    llms: { query: { from: 'llms' }, fullQuery: 'from=full' },
+  })
+  const file = buildLlms(marked, [tea])
+  const text = buildLlmsFull(marked, [tea])
+
+  test('has the mark on each page, so that visits can be counted', () => {
+    expect(file).toContain('(https://a.test/blog/tea?from=llms)')
+    expect(text).toContain('Source: https://a.test/blog/tea?from=full')
+  })
+
+  test('has none on the files, which nobody visits', () => {
+    expect(file).toContain('(https://a.test/llms-full.txt)')
+    expect(text).toContain('https://a.test/llms.txt.')
+  })
+})
+
+describe('a document', () => {
+  const site = resolveOptions({ siteUrl: 'https://a.test', name: 'Shop' })
+  const named = (title, more) => ({
+    ...about,
+    path: `/${title}`,
+    title,
+    ...more,
+  })
+  const documents = [
+    named('both'),
+    named('index', { llms: 'index' }),
+    named('full', { llms: 'full' }),
+    named('neither', { llms: false }),
+    named('extra', { optional: true }),
+  ]
+
+  test('goes in the files that it says', () => {
+    const titles = (text) =>
+      ['both', 'index', 'full', 'neither', 'extra'].filter((title) =>
+        text.includes(`https://a.test/${title}`)
+      )
+    expect(titles(buildLlms(site, documents))).toEqual([
+      'both',
+      'index',
+      'extra',
+    ])
+    expect(titles(buildLlmsFull(site, documents))).toEqual([
+      'both',
+      'full',
+      'extra',
+    ])
+  })
+
+  test('can be one that a reader may skip', () => {
+    const [main, optional] = buildLlms(site, documents).split('## Optional')
+    expect(main).not.toContain('extra')
+    expect(optional).toContain('- [extra](https://a.test/extra)')
+  })
+
+  test('can say when it was published', () => {
+    const dated = named('dated', { published: '2026-12-22T09:55:47+11:00' })
+    expect(buildLlmsFull(site, [dated])).toContain(
+      'Source: https://a.test/dated\nPublished: 2026-12-22\n'
+    )
+  })
+
+  test('can have Markdown of its own', () => {
+    const own = named('own', { markdown: '# Tea\n\nSee [it](/tea).' })
+    expect(buildLlmsFull(site, [own])).toContain(
+      '\n\n### Tea\n\nSee [it](https://a.test/tea).\n'
+    )
+  })
+})
+
+test('a link that a reader may skip is with the optional ones', () => {
+  const site = resolveOptions({
+    siteUrl: 'https://a.test',
+    name: 'Shop',
+    llms: { links: [{ title: 'Feed', url: '/blog.xml', optional: true }] },
+  })
+  const file = buildLlms(site, [])
+  expect(file).not.toContain('## Links')
+  expect(file.split('## Optional')[1]).toContain(
+    '- [Feed](https://a.test/blog.xml)'
+  )
+})
+
+test('leaves names and code as people write them', () => {
+  const document = {
+    path: '/a',
+    label: 'Blog',
+    title: 'After `nuxt dev_*` or a ` alone',
+    description: 'Set NODE_OPTIONS, not _this_ or max_age.',
+    lines: ['Uses `<slot>`'],
+    markdown: 'Text.',
+  }
+  const site = resolveOptions({ siteUrl: 'https://a.test', name: 'A' })
+  expect(buildLlms(site, [document])).toContain(
+    '- [After `nuxt dev_*` or a \\` alone](https://a.test/a): Set NODE_OPTIONS, not \\_this\\_ or max_age.'
+  )
+  expect(buildLlmsFull(site, [document])).toContain('- Uses `<slot>`')
+})

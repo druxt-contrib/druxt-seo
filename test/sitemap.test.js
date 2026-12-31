@@ -82,7 +82,8 @@ describe('a page is not in the sitemap', () => {
 })
 
 test('the sitemap has each address once, in order', () => {
-  expect(buildSitemap(options, ['/tea/', '/', "/joe's&co", '/tea']))
+  const pages = ['/tea/', '/', "/joe's&co", '/tea'].map((path) => ({ path }))
+  expect(buildSitemap(options, pages))
     .toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://a.test/</loc></url>
@@ -106,4 +107,55 @@ test('the home page can be left out without the rest', () => {
   const at = (route) => page(route, canonical(`https://a.test${route}`))
   expect(isListed(at('/'), only)).toBe(false)
   expect(isListed(at('/tea'), only)).toBe(true)
+})
+
+test('a page has the day it changed, where that is known', () => {
+  const pages = [
+    { path: '/a', changed: '2026-12-22T09:55:47+11:00' },
+    { path: '/b', changed: 'yesterday' },
+    { path: '/c' },
+    // A page can be listed again by something that knows its date.
+    { path: '/c', changed: '2026-12-01T00:00:00Z' },
+  ]
+  expect(buildSitemap(options, pages).match(/<url>.*<\/url>/g)).toEqual([
+    '<url><loc>https://a.test/a</loc><lastmod>2026-12-21</lastmod></url>',
+    '<url><loc>https://a.test/b</loc></url>',
+    '<url><loc>https://a.test/c</loc><lastmod>2026-12-01</lastmod></url>',
+  ])
+})
+
+describe('the pages of a running site', () => {
+  const { listPages } = require('../src/build/sitemap')
+  const list = (site, seo) =>
+    listPages(
+      { ...options, sitemap: { exclude: [], paths: [], ...seo } },
+      site
+    ).map(({ path }) => path)
+  const site = {
+    homes: ['/en', '/es'],
+    documents: [{ path: '/tea' }, { path: '/draft', sitemap: false }],
+  }
+
+  test('are its home pages, its content and what it lists', () => {
+    expect(list(site, { paths: ['/shops'] })).toEqual([
+      '/en',
+      '/es',
+      '/tea',
+      '/shops',
+    ])
+  })
+
+  test('are without what it leaves out', () => {
+    expect(list(site, { exclude: ['/es', /^\/t/] })).toEqual(['/en'])
+  })
+})
+
+test('a pattern with a memory leaves out every page it fits', () => {
+  const memory = {
+    ...options,
+    sitemap: { exclude: [/^\/tags/g] },
+  }
+  for (const route of ['/tags/a', '/tags/b', '/tags/c']) {
+    expect(isListed(page(route), memory)).toBe(false)
+  }
 })

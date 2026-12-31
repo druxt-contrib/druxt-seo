@@ -37,17 +37,19 @@ What search engines, share cards and assistants read of a
 - Gives each Druxt page its title, share tags and a canonical link to the
   frontend. Druxt's own canonical link names Drupal's address.
 - Has one helper for a component that knows more, such as a post's picture.
-- Writes `sitemap.xml` and `robots.txt` with `nuxt generate`.
-- Writes [`llms.txt`](https://llmstxt.org) and `llms-full.txt`, with the text
+- Draws a [share card](docs/cards.md) for each page, in the site's own design.
+- Makes `sitemap.xml` and `robots.txt`.
+- Makes [`llms.txt`](https://llmstxt.org) and `llms-full.txt`, with the text
   of the content you choose as Markdown.
 - Generates a page for all of that content, even where nothing links to it.
+- Works with `nuxt generate`, `nuxt start` and a server of your own.
 - Reads Drupal as an anonymous visitor, so an unpublished post stays out.
 
 ## Requirements
 
 - Nuxt 2 with Druxt 0.26 or a later 0.x release.
 - Node 16.20.1 or later.
-- `nuxt generate` for the files. A site that runs `nuxt start` gets the heads.
+- For share cards, `satori` and `@resvg/resvg-js`.
 
 ## Quick start
 
@@ -81,7 +83,8 @@ What search engines, share cards and assistants read of a
    npx nuxt generate
    ```
 
-To check it, open `dist/sitemap.xml` and `dist/llms.txt`.
+To check it, open `dist/sitemap.xml` and `dist/llms.txt`. With `nuxt start`, open
+`/sitemap.xml` and `/llms.txt` on the site.
 
 ## A page's own head
 
@@ -117,12 +120,12 @@ export default {
 
 ## The files
 
-| File            | Holds                                                          |
-| --------------- | -------------------------------------------------------------- |
-| `sitemap.xml`   | The pages that were generated and that search engines may list |
-| `robots.txt`    | The address of the sitemap, and the paths to stay out of       |
-| `llms.txt`      | A link and a line about each page of `content`                 |
-| `llms-full.txt` | The text of those pages                                        |
+| File            | Holds                                                    |
+| --------------- | -------------------------------------------------------- |
+| `sitemap.xml`   | The pages that search engines may list                   |
+| `robots.txt`    | The address of the sitemap, and the paths to stay out of |
+| `llms.txt`      | A link and a line about each page of `content`           |
+| `llms-full.txt` | The text of those pages                                  |
 
 A file of the same name in `static/` is kept. [Files](docs/files.md) covers
 what goes in each one.
@@ -138,6 +141,7 @@ These go under `druxt.seo`:
 | `title`       | `name`   | The title of the front page                                      |
 | `description` | none     | A line about the site, for a page with no description of its own |
 | `card`        | none     | The picture for a shared link, 1200 by 630 pixels                |
+| `cards`       | none     | Draws a picture for each page                                    |
 | `languages`   | none     | The languages to read content in, such as `['en', 'es']`         |
 | `content`     | none     | The content for `llms.txt`, and pages to always generate         |
 
@@ -145,8 +149,10 @@ These go under `druxt.seo`:
 
 ## Limits
 
-- The files are written with `nuxt generate` only, so they change when the site
-  is next generated.
+- Nuxt 2 and Druxt 0.x only. Druxt 2 comes later.
+- The files of a generated site change when it's next generated.
+- The sitemap of a site that runs has the pages you list, since a server can't
+  tell which others exist.
 - Drupal's [Metatag](https://www.drupal.org/project/metatag) module isn't read.
 - There are no `hreflang` links between the languages of a page.
 
@@ -167,6 +173,7 @@ These go under `druxt.seo`:
 These pages are also published as a [documentation site](https://contrib.druxtjs.org/druxt-seo/).
 
 - [Page heads](docs/heads.md)
+- [Share cards](docs/cards.md)
 - [Files](docs/files.md)
 - [Options](docs/options.md)
 - [Troubleshooting](docs/troubleshooting.md)

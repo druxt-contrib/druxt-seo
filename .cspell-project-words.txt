@@ -1,5 +1,6 @@
-actionlint
 # Add a term here rather than switching the check off for a file.
+# Words this project uses that the standard dictionaries do not carry.
+actionlint
 apos
 autobuild
 automerge
@@ -54,6 +55,7 @@ mise
 mkdist
 networkidle
 noindex
+Noto
 nproc
 Nuxt
 nuxtjs
@@ -63,8 +65,12 @@ opcache
 opencode
 pdo
 pyyaml
+Referencia
+resvg
+satori
 shivammathur
 siroc
+SourceSans
 sqlite
 Todo
 transpiles
@@ -73,5 +79,4 @@ Unbr
 unparseable
 vfox
 viewports
-# Words this project uses that the standard dictionaries do not carry.
 yamllint

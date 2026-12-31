@@ -19,7 +19,14 @@ module.exports = {
       lines: 100,
     },
   },
-  coveragePathIgnorePatterns: ['/dist/', '/node_modules/', '/src/templates/'],
+  coveragePathIgnorePatterns: [
+    '/dist/',
+    '/node_modules/',
+    '/src/templates/',
+    // Runs in a process of its own, where Jest can't count. The tests of the
+    // cards draw through it.
+    '/src/cards/worker.js',
+  ],
   moduleFileExtensions: ['js', 'json', 'vue'],
   modulePathIgnorePatterns: ['/example/'],
   testEnvironment: 'jsdom',

@@ -1,13 +1,23 @@
 const { absoluteUrl, linkUrl, pageUrl } = require('../lib/urls')
 const { wordsFor } = require('../lib/text')
-const { escapeText, toMarkdown } = require('./markdown')
+const { escapeLine, siteMarkdown, toMarkdown } = require('./markdown')
 
 const languageName = (langcode) =>
   new Intl.DisplayNames(['en'], { type: 'language' }).of(langcode)
 
 const item = (title, url, description) =>
-  `- [${escapeText(title)}](${linkUrl(url)})` +
-  (description ? `: ${escapeText(description)}` : '')
+  `- [${escapeLine(title)}](${linkUrl(url)})` +
+  (description ? `: ${escapeLine(description)}` : '')
+
+/** A page's address, with the site's mark for its visits. */
+const markedUrl = (siteUrl, path, query) =>
+  pageUrl(siteUrl, path) + (query ? `?${query}` : '')
+
+/** A date as a day, where it is one. */
+const day = (date) => {
+  const [found = ''] = String(date || '').match(/^\d{4}-\d\d-\d\d/) || []
+  return found
+}
 
 /** Items of a list by what `key` says of each, in the order they come. */
 const grouped = (items, key) => {
@@ -27,7 +37,7 @@ const factList = (lines) =>
         .trim()
     )
     .filter(Boolean)
-    .map((line) => `- ${escapeText(line)}`)
+    .map((line) => `- ${escapeLine(line)}`)
     .join('\n')
 
 const file = (blocks) => `${blocks.filter(Boolean).join('\n\n')}\n`
@@ -47,37 +57,50 @@ const buildLlms = (
   const list = (items) =>
     items
       .map((each) =>
-        item(each.title, pageUrl(siteUrl, each.path), each.description)
+        item(
+          each.title,
+          markedUrl(siteUrl, each.path, llms.query),
+          each.description
+        )
       )
       .join('\n')
+  const linkList = (links) =>
+    links
+      .map((link) =>
+        item(link.title, absoluteUrl(siteUrl, link.url), link.description)
+      )
+      .join('\n')
+  const listed = documents.filter(
+    ({ llms: files = true }) => files === true || files === 'index'
+  )
   const [first] = languages
-  const main = documents.filter(({ langcode }) => !first || langcode === first)
-  const others = documents.filter((document) => !main.includes(document))
+  const isMain = ({ langcode }) => !first || !langcode || langcode === first
+  const main = listed.filter((each) => isMain(each) && !each.optional)
+  const optional = listed.filter((each) => isMain(each) && each.optional)
+  const others = listed.filter((each) => !isMain(each))
+  const links = llms.links.filter((link) => !link.optional)
 
-  const blocks = [`# ${escapeText(name)}`]
+  const blocks = [`# ${escapeLine(name)}`]
   const summary = wordsFor(description)
-  if (summary) blocks.push(`> ${escapeText(summary)}`)
+  if (summary) blocks.push(`> ${escapeLine(summary)}`)
   blocks.push(llms.intro)
   for (const [label, items] of grouped(main, (document) => document.label)) {
-    blocks.push(`## ${escapeText(label)}`, list(items))
+    blocks.push(`## ${escapeLine(label)}`, list(items))
   }
-  if (llms.links.length) {
-    blocks.push(
-      '## Links',
-      llms.links
-        .map((link) =>
-          item(link.title, absoluteUrl(siteUrl, link.url), link.description)
-        )
-        .join('\n')
-    )
-  }
+  if (links.length) blocks.push('## Links', linkList(links))
   blocks.push(
     '## Optional',
-    item(
-      'Full text',
-      `${siteUrl}/llms-full.txt`,
-      'Every page above, as one Markdown file.'
-    )
+    [
+      item(
+        'Full text',
+        `${siteUrl}/llms-full.txt`,
+        'Every page above, as one Markdown file.'
+      ),
+      list(optional),
+      linkList(llms.links.filter((link) => link.optional)),
+    ]
+      .filter(Boolean)
+      .join('\n')
   )
   for (const [langcode, items] of grouped(
     others,
@@ -95,22 +118,33 @@ const buildLlms = (
  * @param {object[]} documents - The site's content, from `readContent`.
  * @returns {string} The file.
  */
-const buildLlmsFull = ({ siteUrl, name, description }, documents) => {
-  const blocks = [`# ${escapeText(name)}: full text`]
+const buildLlmsFull = (
+  { siteUrl, name, description, llms: { fullQuery } },
+  documents
+) => {
+  const blocks = [`# ${escapeLine(name)}: full text`]
   const summary = wordsFor(description)
-  if (summary) blocks.push(`> ${escapeText(summary)}`)
+  if (summary) blocks.push(`> ${escapeLine(summary)}`)
   blocks.push(
     `Each page starts after a horizontal rule, with its title and its address. Cite that address and not this file. The index is at ${siteUrl}/llms.txt.`
   )
-  for (const document of documents) {
+  const written = documents.filter(
+    ({ llms: files = true }) => files === true || files === 'full'
+  )
+  for (const document of written) {
+    // Its headings go under the page's title.
+    const options = { siteUrl, headingOffset: 2 }
+    const published = day(document.published)
     blocks.push(
       '---',
-      `## ${escapeText(document.title)}`,
-      `Source: ${pageUrl(siteUrl, document.path)}`,
-      factList(document.lines),
-      // Its headings go under the page's title.
-      toMarkdown(document.html, { siteUrl, headingOffset: 2 }) ||
-        escapeText(document.description)
+      `## ${escapeLine(document.title)}`,
+      `Source: ${markedUrl(siteUrl, document.path, fullQuery)}` +
+        (published ? `\nPublished: ${published}` : ''),
+      factList(document.lines || []),
+      (document.markdown
+        ? siteMarkdown(document.markdown, options)
+        : toMarkdown(document.html, options)) ||
+        escapeLine(document.description || '')
     )
   }
   return file(blocks)

@@ -65,8 +65,6 @@ test.describe('the example application', () => {
   })
 
   test('has files for search engines and assistants', async ({ request }) => {
-    // The dev server has none: they are written with the generated site.
-    test.skip(!process.env.PLAYWRIGHT_BASE_URL)
     const read = async (name) => (await request.get(name)).text()
 
     const sitemap = await read('/sitemap.xml')
@@ -81,6 +79,27 @@ test.describe('the example application', () => {
     expect(text).toContain('See [green tea](http://localhost:3000/green-tea).')
     for (const file of [sitemap, await read('/llms.txt'), text]) {
       expect(file.toLowerCase()).not.toContain('secret')
+    }
+  })
+
+  test('has a share card for each page', async ({ page, request }) => {
+    const addresses = []
+    for (const path of ['/', '/quiet-tea']) {
+      await page.goto(path)
+      const tag = page.locator('meta[property="og:image"]')
+      await expect(tag).toHaveCount(1)
+      addresses.push(await tag.getAttribute('content'))
+    }
+    expect(addresses[1]).toMatch(
+      /^http:\/\/localhost:3000\/og\/quiet-tea\.png\?v=/
+    )
+    for (const address of addresses) {
+      const { pathname, search } = new URL(address)
+      const response = await request.get(pathname + search)
+      expect(response.headers()['content-type']).toBe('image/png')
+      const picture = await response.body()
+      expect(picture.readUInt32BE(16)).toBe(1200)
+      expect(picture.readUInt32BE(20)).toBe(630)
     }
   })
 

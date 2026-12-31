@@ -35,6 +35,8 @@ export default {
       name: 'Druxt SEO',
       title: 'Druxt SEO example',
       description: 'A Drupal site with a Druxt frontend.',
+      cards: { colors: { accent: '#0b7a4b' } },
+      sections: [{ path: '/about', description: 'About the tea.' }],
       content: [{ type: 'node--article', label: 'Posts', sort: 'title' }],
     },
   },
