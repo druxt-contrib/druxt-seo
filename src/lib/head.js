@@ -1,4 +1,4 @@
-const { plainText, shortDescription } = require('./text')
+const { plainText, shortDescription, wordsFor } = require('./text')
 const { absoluteUrl, pageUrl } = require('./urls')
 
 const named = (name, content) => ({ hid: name, name, content })
@@ -41,9 +41,10 @@ const buildHead = (options, page) => {
   const { siteUrl, name, twitter } = options
   const { image, type = 'website', robots, graphs = [] } = page
   const url = pageUrl(siteUrl, page.path)
-  const title = page.title || options.title
+  const title = page.title || wordsFor(options.title, page.path)
   const shareTitle = title === name ? name : `${title} · ${name}`
-  const description = page.description || options.description
+  const description =
+    page.description || wordsFor(options.description, page.path)
   const picture = image || options.card
   const shareImage = picture && absoluteUrl(siteUrl, picture)
   const script = jsonLd(graphs)

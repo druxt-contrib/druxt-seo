@@ -44,4 +44,17 @@ const shortDescription = (text, limit = 160) => {
   return `${words.replace(/[\s,;:.]+$/, '')}…`
 }
 
-module.exports = { plainText, shortDescription }
+/**
+ * The site's words for a page: a string, or one for each language that the
+ * page's path can start with. The first is for any other path.
+ *
+ * @param {string|object} words - A string, or strings by language.
+ * @param {string} [path] - The path of the page.
+ * @returns {string} The words.
+ */
+const wordsFor = (words, path = '') =>
+  typeof words === 'string'
+    ? words
+    : words[path.split('/')[1]] || Object.values(words)[0]
+
+module.exports = { plainText, shortDescription, wordsFor }

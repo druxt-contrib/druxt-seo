@@ -92,6 +92,13 @@ test('llms.txt has only what there is', () => {
 `)
 })
 
+test("both have the site's description in its first language", () => {
+  const description = { en: 'All the tea.', es: 'Todo el té.' }
+  for (const build of [buildLlms, buildLlmsFull]) {
+    expect(build({ ...options, description }, [])).toContain('> All the tea.')
+  }
+})
+
 test('an address cannot end its link', () => {
   const [line] = buildLlms(options, [{ ...tea, path: '/tea_(hot)' }]).match(
     /^- .*$/m

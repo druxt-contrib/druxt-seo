@@ -1,4 +1,5 @@
 const { absoluteUrl, linkUrl, pageUrl } = require('../lib/urls')
+const { wordsFor } = require('../lib/text')
 const { escapeText, toMarkdown } = require('./markdown')
 
 const languageName = (langcode) =>
@@ -42,7 +43,8 @@ const buildLlms = (
   const others = documents.filter((document) => !main.includes(document))
 
   const blocks = [`# ${escapeText(name)}`]
-  if (description) blocks.push(`> ${escapeText(description)}`)
+  const summary = wordsFor(description)
+  if (summary) blocks.push(`> ${escapeText(summary)}`)
   blocks.push(llms.intro)
   for (const [label, items] of grouped(main, (document) => document.label)) {
     blocks.push(`## ${escapeText(label)}`, list(items))
@@ -83,7 +85,8 @@ const buildLlms = (
  */
 const buildLlmsFull = ({ siteUrl, name, description }, documents) => {
   const blocks = [`# ${escapeText(name)}: full text`]
-  if (description) blocks.push(`> ${escapeText(description)}`)
+  const summary = wordsFor(description)
+  if (summary) blocks.push(`> ${escapeText(summary)}`)
   blocks.push(
     `Each page starts after a horizontal rule, with its title and its address. Cite that address and not this file. The index is at ${siteUrl}/llms.txt.`
   )

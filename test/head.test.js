@@ -66,6 +66,24 @@ test('a page with none has those of the site', () => {
   expect(entry(head, 'twitter:site')).toBeUndefined()
 })
 
+test("a page has the site's words in its own language", () => {
+  const both = {
+    ...options,
+    title: { en: 'Tea by post', es: 'Té por correo' },
+    description: { en: 'All the tea.', es: 'Todo el té.' },
+  }
+  const words = (path) => {
+    const head = buildHead(both, { path })
+    return [head.title, meta(head, 'og:description')]
+  }
+  expect(words('/es')).toEqual(['Té por correo', 'Todo el té.'])
+  expect(words('/es/te')).toEqual(['Té por correo', 'Todo el té.'])
+  expect(words('/en/tea')).toEqual(['Tea by post', 'All the tea.'])
+  // The first language, for a path with no language or another one.
+  expect(words('/')).toEqual(['Tea by post', 'All the tea.'])
+  expect(words('/essays')).toEqual(['Tea by post', 'All the tea.'])
+})
+
 test('nothing is written empty', () => {
   const head = buildHead(bare, { path: '/' })
   expect(meta(head, 'og:title')).toBe('Shop')
