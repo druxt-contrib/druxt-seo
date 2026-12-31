@@ -148,6 +148,15 @@ test("$druxtSeo.describe makes a description of Drupal's HTML", () => {
   expect(summary(null)).toBe('')
 })
 
+test('$druxtSeo.text gives all the words of HTML', () => {
+  const { text } = createSeo(options, {})
+  const long = 'Pour the water. '.repeat(30).trim()
+  expect(text(`<ol><li>Warm the pot.</li><li>${long}</li></ol>`)).toBe(
+    `Warm the pot. ${long}`
+  )
+  expect(text(null)).toBe('')
+})
+
 describe('$druxtSeo.head', () => {
   const canonical = (head) => head.link[0].href
 

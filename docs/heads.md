@@ -68,6 +68,8 @@ value, and not the one from the component above.
 
 `graphs` takes [schema.org](https://schema.org) objects and writes each as
 JSON-LD. The text in them can't end the script early, whatever an editor types.
+For a value that is HTML in Drupal, `$druxtSeo.text()` gives all of its words
+without the markup.
 
 ```js
 this.$druxtSeo.head({
@@ -78,6 +80,7 @@ this.$druxtSeo.head({
       '@type': 'Recipe',
       name: title,
       recipeIngredient: this.entity.attributes.field_ingredients,
+      recipeInstructions: this.$druxtSeo.text(instructions.processed),
     },
   ],
 })
