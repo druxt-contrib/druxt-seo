@@ -1,0 +1,47 @@
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/** One pass over the entities, so that text about markup is not read as markup. */
+const decode = (text) =>
+  text.replace(
+    /&(?:#x([\da-f]+)|#(\d+)|([a-z]+));/gi,
+    (all, hex, dec, name) => {
+      if (name) return NAMED[name.toLowerCase()] || all
+      const code = hex ? parseInt(hex, 16) : Number(dec)
+      return code <= 0x10ffff ? String.fromCodePoint(code) : all
+    }
+  )
+
+/**
+ * The words of some HTML, on one line.
+ *
+ * @param {string} html - HTML from Drupal.
+ * @returns {string} Its text.
+ */
+const plainText = (html) =>
+  decode(
+    String(html || '')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/**
+ * Text cut to a whole word, for a description. Google shows about 160
+ * characters of one.
+ *
+ * @param {string} text - Text without markup.
+ * @param {number} [limit] - The most characters to keep.
+ * @returns {string} The text, with an ellipsis where it was cut.
+ */
+const shortDescription = (text, limit = 160) => {
+  if (text.length <= limit) return text
+  // Not in the middle of a character that takes two places, such as an emoji.
+  const cut = text.slice(0, limit).replace(/[\ud800-\udbff]$/, '')
+  const space = cut.lastIndexOf(' ')
+  const words = space > 0 ? cut.slice(0, space) : cut
+  return `${words.replace(/[\s,;:.]+$/, '')}…`
+}
+
+module.exports = { plainText, shortDescription }
