@@ -35,6 +35,7 @@ export default {
       name: 'Druxt SEO',
       title: 'Druxt SEO example',
       description: 'A Drupal site with a Druxt frontend.',
+      content: [{ type: 'node--article', label: 'Posts', sort: 'title' }],
     },
   },
 }

@@ -1,4 +1,5 @@
 const { join } = require('path')
+const addFiles = require('./build/generate')
 const { resolveOptions } = require('./options')
 
 /**
@@ -40,6 +41,8 @@ function DruxtSeoModule(moduleOptions = {}) {
       }
     })
   })
+
+  addFiles(this.nuxt, this.options, options)
 }
 
 module.exports = DruxtSeoModule

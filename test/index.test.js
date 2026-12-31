@@ -1,6 +1,16 @@
+/**
+ * @jest-environment node
+ */
 const { existsSync } = require('fs')
 const { default: RouterModule } = require('druxt-router/nuxt')
 const SeoModule = require('../src')
+const startDrupal = require('./drupal')
+
+let drupal
+beforeAll(async () => {
+  drupal = await startDrupal({})
+})
+afterAll(() => drupal.close())
 
 /**
  * This module and Druxt's router in a Nuxt container, up to the start of a
@@ -15,8 +25,7 @@ const setUp = async (seo, moduleOptions, routerFirst = true) => {
       buildDir: '/site/.nuxt',
       srcDir: '/site',
       dir: { pages: 'pages' },
-      // Nothing answers here, so the languages are those in `prefixes`.
-      druxt: { baseUrl: 'http://127.0.0.1:1', prefixes: { en: 'en' }, seo },
+      druxt: { baseUrl: drupal.baseUrl, prefixes: { en: 'en' }, seo },
     },
     nuxt: { options: { build: {} }, hook: (...hook) => hooks.push(hook) },
     addModule: jest.fn(),

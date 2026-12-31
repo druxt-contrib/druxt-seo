@@ -249,7 +249,7 @@ $databases = [];
  *   $settings['hash_salt'] = file_get_contents('/home/example/salt.txt');
  * @endcode
  */
-$settings['hash_salt'] = 'ZdkArPTOvzH228Yj4pCSKKcJvg-qMdDQ-1bMbGUsKf7y25F8Ik0u1KJUHgdPIXYJggOWdyJarA';
+$settings['hash_salt'] = 'vh31QrFlMy-jli8gMLwtEZ9ntxKjFfAfc7zCQST-DI468T_oXZlDmiuKxWwH_ipYdrI8vY4Gzg';
 
 /**
  * Deployment identifier.
@@ -777,3 +777,10 @@ $databases['default']['default'] = array (
   'autoload' => 'core/modules/sqlite/src/Driver/Database/sqlite/',
 );
 $settings['config_sync_directory'] = 'sites/default/files/config_7IXGiJzXDGKijFs8xut48e66jUXWpzU_GcDm-AOl-nrH86w3s4hyzQVMFJ6U36Sl4QwnOz-oDQ/sync';
+$databases['default']['default'] = array (
+  'database' => '/tmp/druxt-seo-drupal-site.sqlite',
+  'prefix' => '',
+  'driver' => 'sqlite',
+  'namespace' => 'Drupal\\sqlite\\Driver\\Database\\sqlite',
+  'autoload' => 'core/modules/sqlite/src/Driver/Database/sqlite/',
+);
