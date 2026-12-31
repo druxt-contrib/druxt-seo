@@ -99,6 +99,14 @@ test("both have the site's description in its first language", () => {
   }
 })
 
+test('a fact is one item, however an editor spaced it', () => {
+  const lines = [' 80g  chocolate', 'Salt\nand pepper ', ' ', null]
+  const document = { path: '/tea', title: 'Tea', lines, html: '<p>Mix.</p>' }
+  expect(buildLlmsFull(options, [document])).toContain(
+    '\n\n- 80g chocolate\n- Salt and pepper\n\nMix.'
+  )
+})
+
 test('an address cannot end its link', () => {
   const [line] = buildLlms(options, [{ ...tea, path: '/tea_(hot)' }]).match(
     /^- .*$/m

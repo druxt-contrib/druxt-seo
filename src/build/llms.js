@@ -18,6 +18,18 @@ const grouped = (items, key) => {
   return groups
 }
 
+/** Facts, one on each line however they were typed. */
+const factList = (lines) =>
+  lines
+    .map((line) =>
+      String(line ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .filter(Boolean)
+    .map((line) => `- ${escapeText(line)}`)
+    .join('\n')
+
 const file = (blocks) => `${blocks.filter(Boolean).join('\n\n')}\n`
 
 /**
@@ -95,7 +107,7 @@ const buildLlmsFull = ({ siteUrl, name, description }, documents) => {
       '---',
       `## ${escapeText(document.title)}`,
       `Source: ${pageUrl(siteUrl, document.path)}`,
-      document.lines.map((line) => `- ${escapeText(line)}`).join('\n'),
+      factList(document.lines),
       // Its headings go under the page's title.
       toMarkdown(document.html, { siteUrl, headingOffset: 2 }) ||
         escapeText(document.description)

@@ -16,11 +16,13 @@ export default {
     if (!isHomePath) return this.$druxtSeo.head({ title: label })
 
     // Drupal's path for the front page is not where visitors find it. Druxt
-    // names the language of a route that has a prefix.
+    // names the language of a route that has a prefix, and the root of a site
+    // shows its first language, which can have one as well.
     const { path, meta } = this.$route
-    return this.$druxtSeo.head({
-      path: meta.langcode ? `/${path.split('/')[1]}` : '/',
-    })
+    const prefix = meta.langcode
+      ? path.split('/')[1]
+      : this.$druxt.urlPrefix(this.$config.druxtSeo.language)
+    return this.$druxtSeo.head({ path: `/${prefix}` })
   },
 }
 </script>

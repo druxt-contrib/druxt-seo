@@ -9,6 +9,12 @@ const property = (name, content) => ({ hid: name, property: name, content })
  * has, and replaces data of the same type. It is JSON with its `<` written as
  * an escape, so that no text from Drupal can end the script.
  */
+/** Whether a title already names the site, as a word of its own. */
+const hasName = (title, name) =>
+  ` ${title} `
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .includes(` ${name} `.replace(/[^\p{L}\p{N}]+/gu, ' '))
+
 const jsonLd = (graphs) => {
   const seen = {}
   return graphs.map((graph) => {
@@ -42,7 +48,7 @@ const buildHead = (options, page) => {
   const { image, type = 'website', robots, graphs = [] } = page
   const url = pageUrl(siteUrl, page.path)
   const title = page.title || wordsFor(options.title, page.path)
-  const shareTitle = title === name ? name : `${title} · ${name}`
+  const shareTitle = hasName(title, name) ? title : `${title} · ${name}`
   const description =
     page.description || wordsFor(options.description, page.path)
   const picture = image || options.card

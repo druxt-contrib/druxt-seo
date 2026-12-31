@@ -15,12 +15,13 @@ The module renders each path that Druxt's router takes, and gives it a head:
 | Title                       | Drupal's title, or `title` for the front page |
 | Canonical link and `og:url` | `siteUrl` and the page's path                 |
 | Description                 | `description`                                 |
-| `og:title`, `twitter:title` | The title, with the name of the site          |
+| `og:title`, `twitter:title` | The title, with `name` where it isn't there   |
 | `og:image`, `twitter:image` | `card`                                        |
 | `og:type`, `og:site_name`   | `website`, and `name`                         |
 
 A tag with nothing to say is left out. The front page of a language has the
-address of the language, such as `/es`.
+address of the language, such as `/es`. Where every language has a prefix, `/`
+has the address of the first of `languages`.
 
 ## A page that says more
 

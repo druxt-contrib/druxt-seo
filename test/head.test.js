@@ -84,6 +84,14 @@ test("a page has the site's words in its own language", () => {
   expect(words('/essays')).toEqual(['Tea by post', 'All the tea.'])
 })
 
+test('a title that has the name of the site is shared as it is', () => {
+  const share = (title) =>
+    meta(buildHead(options, { path: '/', title }), 'og:title')
+  expect(share('Shop, tea by post')).toBe('Shop, tea by post')
+  expect(share('Shop')).toBe('Shop')
+  expect(share('Shopping')).toBe('Shopping · Shop')
+})
+
 test('nothing is written empty', () => {
   const head = buildHead(bare, { path: '/' })
   expect(meta(head, 'og:title')).toBe('Shop')

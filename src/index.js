@@ -16,10 +16,12 @@ function DruxtSeoModule(moduleOptions = {}) {
 
   // What a head needs, for the browser as well. Nuxt reads it for each page,
   // so a build that is used again has the address of today.
-  const { siteUrl, name, title, description, card, twitter } = options
+  const { siteUrl, name, title, description, card, twitter, languages } =
+    options
+  const language = languages[0]
   this.options.publicRuntimeConfig = {
     ...this.options.publicRuntimeConfig,
-    druxtSeo: { siteUrl, name, title, description, card, twitter },
+    druxtSeo: { siteUrl, name, title, description, card, twitter, language },
   }
   this.addPlugin({
     src: join(__dirname, 'templates/plugin.js'),

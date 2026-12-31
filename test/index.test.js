@@ -73,7 +73,8 @@ test("takes the module's own options over those in druxt.seo", async () => {
 
 test('gives the browser what a head needs, and no more', async () => {
   const content = [{ type: 'node--article', label: 'Blog' }]
-  const { container, plugin } = await setUp({ ...seo, content })
+  const languages = ['en', 'es']
+  const { container, plugin } = await setUp({ ...seo, content, languages })
   expect(existsSync(plugin().src)).toBe(true)
   // Nuxt reads this for each page, so a build that is used again with another
   // address has the new one.
@@ -82,11 +83,13 @@ test('gives the browser what a head needs, and no more', async () => {
   expect(Object.keys(druxtSeo).sort()).toEqual([
     'card',
     'description',
+    'language',
     'name',
     'siteUrl',
     'title',
     'twitter',
   ])
+  expect(druxtSeo.language).toBe('en')
   expect(container.options.build.transpile).toContain('@druxt-contrib/seo')
 })
 

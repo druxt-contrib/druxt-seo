@@ -1,4 +1,5 @@
 import { createLocalVue, shallowMount } from '@vue/test-utils'
+import { DruxtClient } from 'druxt'
 import DruxtSeoPage from '../src/runtime/DruxtSeoPage.vue'
 import { createSeo } from '../src/lib/head'
 import { resolveOptions } from '../src/options'
@@ -6,7 +7,7 @@ import { resolveOptions } from '../src/options'
 const localVue = createLocalVue()
 
 /** The head of a page that Druxt resolved to `value`. */
-const headOf = (path, value, langcode) => {
+const headOf = (path, value, langcode, language) => {
   const options = resolveOptions({
     siteUrl: 'https://a.test',
     name: 'Shop',
@@ -18,6 +19,10 @@ const headOf = (path, value, langcode) => {
     propsData: { value },
     mocks: {
       $route,
+      $config: { druxtSeo: { language } },
+      $druxt: new DruxtClient('https://drupal.test', {
+        prefixes: { en: 'en', de: '' },
+      }),
       $fetchState: { pending: true },
       $store: {
         state: { druxtRouter: { routes: {} } },
@@ -50,6 +55,14 @@ test("the front page has the site's title and address", () => {
 test('the front page of a language has the address of the language', () => {
   const route = { label: 'Inicio', isHomePath: true }
   expect(headOf('/es/node', route, 'es').canonical).toBe('https://a.test/es')
+})
+
+test('the root of a site has the address of its first language', () => {
+  const route = { label: 'Home', isHomePath: true }
+  const root = (language) => headOf('/', route, undefined, language).canonical
+  expect(root('en')).toBe('https://a.test/en')
+  // A language with no prefix in Drupal.
+  expect(root('de')).toBe('https://a.test/')
 })
 
 test('a page that is still loading has a head', () => {
