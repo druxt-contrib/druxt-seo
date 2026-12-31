@@ -1,8 +1,6 @@
-# Words this project uses that the standard dictionaries do not carry.
-# Add a term here rather than switching the check off for a file.
 actionlint
+# Add a term here rather than switching the check off for a file.
 autobuild
-Autobuild
 automerge
 badgen
 behaviour
@@ -20,7 +18,6 @@ DDEV
 devcontainer
 devcontainers
 druxt
-Druxt
 druxtjs
 esbenp
 esbuild
@@ -42,14 +39,16 @@ libsqlite
 libxml
 libzip
 Licence
+llms
 lndo
 LOCKFILES
 markdownlint
 mise
+mkdist
 networkidle
+noindex
 nproc
 Nuxt
-nuxt
 nvm
 nvmrc
 opcache
@@ -59,7 +58,10 @@ pyyaml
 shivammathur
 siroc
 sqlite
+transpiles
+turndown
 unparseable
 vfox
 viewports
+# Words this project uses that the standard dictionaries do not carry.
 yamllint

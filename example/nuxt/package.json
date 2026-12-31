@@ -1,5 +1,5 @@
 {
-  "name": "druxt-module-template-example",
+  "name": "druxt-seo-example",
   "version": "0.0.0",
   "scripts": {
     "build": "nuxt build",
@@ -8,9 +8,10 @@
     "start": "nuxt start"
   },
   "dependencies": {
+    "@druxt-contrib/seo": "file:../..",
     "consola": "2.15.3",
-    "druxt": "^0.21.0",
-    "druxt-module-template": "file:../..",
+    "druxt": "0.26.0",
+    "druxt-site": "0.16.0",
     "nuxt": "2.15.8"
   },
   "private": true,

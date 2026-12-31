@@ -1,6 +1,6 @@
 # Releasing
 
-The package publishes to npm from `.github/workflows/release.yml`. Nobody runs `npm publish` by hand, except once for the first version. A module made from this template inherits the workflow, and turns it on with the [one-time setup](#one-time-setup).
+The package publishes to npm from `.github/workflows/release.yml`. Nobody runs `npm publish` by hand, except once for the first version. Turn it on with the [one-time setup](#one-time-setup).
 
 | Channel     | npm dist-tag | Version                | When it publishes                                                                              |
 | ----------- | ------------ | ---------------------- | ---------------------------------------------------------------------------------------------- |

@@ -1,7 +1,7 @@
 # Agent instructions
 
-Starting point for a Druxt module, and the reference for how every Druxt
-module is set up.
+Page heads, a sitemap, `robots.txt` and `llms.txt` for a Druxt site, from
+Drupal's content.
 
 ## Rules
 
