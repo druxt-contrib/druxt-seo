@@ -32,4 +32,13 @@ const absoluteUrl = (siteUrl, url) => {
   return siteUrl + (url.startsWith('/') ? url : `/${url}`)
 }
 
-module.exports = { absoluteUrl, pageUrl }
+/**
+ * An address for a Markdown link, which a parenthesis or a space would end.
+ *
+ * @param {string} url - A full address.
+ * @returns {string} The same address, safe between `(` and `)`.
+ */
+const linkUrl = (url) =>
+  url.replace(/\s/g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29')
+
+module.exports = { absoluteUrl, linkUrl, pageUrl }

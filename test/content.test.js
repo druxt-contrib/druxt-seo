@@ -180,13 +180,19 @@ test('anything else with none is left out, with a warning', async () => {
 test('a site adds to a document, or leaves it out', async () => {
   const brand = { type: 'taxonomy_term--brand', id: 'b' }
   drupal = await startDrupal(
-    { 'es:node--article': [node(1), node(2)] },
+    {
+      'es:node--article': [
+        node(1, { body: { processed: '<p>Hot.</p>' } }),
+        node(2),
+      ],
+    },
     { included: [brand] }
   )
   const document = jest.fn(
-    ({ attributes }) =>
+    ({ attributes }, _, { description }) =>
       attributes.drupal_internal__nid === 1 && {
         path: '/tea',
+        description: `$5. ${description}`,
         lines: ['Price: $5'],
       }
   )
@@ -194,11 +200,16 @@ test('a site adds to a document, or leaves it out', async () => {
     languages: ['es'],
     content: [{ ...blog, document }],
   })
-  expect(document).toHaveBeenCalledWith(expect.any(Object), [brand])
+  expect(document).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'uuid-1' }),
+    [brand],
+    expect.objectContaining({ title: 'Post 1' })
+  )
   expect(documents).toHaveLength(1)
   expect(documents[0]).toMatchObject({
     path: '/es/tea',
     title: 'Post 1',
+    description: '$5. Hot.',
     lines: ['Price: $5'],
   })
   expect(warnings).not.toHaveBeenCalled()

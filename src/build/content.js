@@ -108,13 +108,14 @@ const readContent = async ({
             !langcode || !own || own === langcode || NO_LANGUAGE.includes(own)
           if (status === false || !translated) continue
 
-          const extra = entry.document ? entry.document(resource, included) : {}
-          if (!extra) continue
-
           const document = {
             ...documentOf(resource, entry),
             langcode: langcode || own,
-            ...extra,
+          }
+          if (entry.document) {
+            const extra = entry.document(resource, included, document)
+            if (!extra) continue
+            Object.assign(document, extra)
           }
           if (!document.path) {
             console.warn(
