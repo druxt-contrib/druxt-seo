@@ -70,6 +70,8 @@
     "test:watch": "jest --watch"
   },
   "dependencies": {
+    "@mixmark-io/domino": "2.3.0",
+    "drupal-jsonapi-params": "2.3.2",
     "turndown": "7.2.2"
   },
   "devDependencies": {

@@ -133,8 +133,8 @@ A document has these fields beside the ones above:
 | `llms`      | `'index'` or `'full'` for one file only, and `false` for neither |
 | `sitemap`   | `false` leaves it out of the sitemap                             |
 
-A site can use `documents` without `content`, and then Drupal isn't asked for
-anything.
+A site can use `documents` without `content`. Drupal is then asked only for the
+prefixes of [`languages`](#languages), if there are any.
 
 ## Marked links
 
@@ -186,6 +186,9 @@ pages of `content` and `documents`, and the ones in `sitemap.paths`:
 sitemap: { paths: ['/contact', '/shops'] },
 ```
 
+It can't tell which pages ask for `noindex` either. Put those in
+`sitemap.exclude`, or leave them out with `document`.
+
 A site with a server of its own, in front of Nuxt or without it, can use the same
 files:
 
@@ -194,14 +197,18 @@ const { createFiles } = require('@druxt-contrib/seo/server')
 
 const files = createFiles(seo, {
   baseUrl: 'https://drupal.example.com',
-  render: async (path) => (await nuxt.renderRoute(path)).html,
+  render: async (path, context) => {
+    const { html, error, redirected } = await nuxt.renderRoute(path, context)
+    return error || redirected ? undefined : html
+  },
 })
 
 app.use(files.handle)
 ```
 
 `seo` has the options of `druxt.seo`. `render` gives the HTML of a page, and only
-[share cards](cards.md) need it. `files.build('llms.txt')` gives the text of one
+[share cards](cards.md) need it. The Nuxt site has to have the module too, since
+it holds the design. `files.build('llms.txt')` gives the text of one
 file, and `files.close()` ends the process that draws.
 
 ## A file of your own

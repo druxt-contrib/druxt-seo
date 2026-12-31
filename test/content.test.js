@@ -122,7 +122,6 @@ describe('a site in more than one language', () => {
     const documents = await read({
       languages: ['en', 'es'],
       content: [blog],
-      build: {},
     })
     expect(paths(documents)).toEqual([
       ['en', '/post-1'],
@@ -391,4 +390,28 @@ test('there is a home page for each language', async () => {
   )
   const { homes } = await readAll({ languages: ['en', 'es'] })
   expect(homes).toEqual(['/', '/es'])
+})
+
+test("does not guess a language's prefix while Drupal is away", async () => {
+  let isAway = true
+  drupal = await startDrupal(
+    { 'node--article': [] },
+    {
+      languages: { en: '', es: 'es' },
+      answer: (url, response) => {
+        if (isAway) response.writeHead(503).end()
+        return isAway
+      },
+    }
+  )
+  const languages = ['en', 'es']
+  await expect(readAll({ languages })).rejects.toThrow('the languages')
+  isAway = false
+  expect((await readAll({ languages })).homes).toEqual(['/', '/es'])
+})
+
+test('has a label that is a year as text', async () => {
+  drupal = await startDrupal({})
+  const documents = () => [{ path: '/a', title: 'A', label: 2026 }]
+  expect((await readAll({ documents })).documents[0].label).toBe('2026')
 })

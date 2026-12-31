@@ -103,6 +103,13 @@ test.describe('the example application', () => {
     }
   })
 
+  test('keeps the page that cards are drawn from to itself', async ({
+    page,
+  }) => {
+    await page.goto('/_druxt-seo/card/1')
+    await expect(page.locator('#druxt-seo-card')).toHaveCount(0)
+  })
+
   test('matches the committed baseline @visual', async ({ page }) => {
     await page.goto('/')
     // Fonts and images settle after load; without this the first render is

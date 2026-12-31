@@ -1,6 +1,9 @@
 const { fork } = require('child_process')
 const { join } = require('path')
 
+/** A card that nobody waits for. */
+const LOST = { page: {}, end: Function.prototype }
+
 /**
  * Draws share cards.
  *
@@ -10,7 +13,10 @@ const { join } = require('path')
  * @param {number} [options.idle] - Milliseconds without a card after which
  *   its process ends.
  * @param {Function} [options.warn] - Takes a line about a card.
- * @returns {object} `draw(page)`, which gives a PNG, and `close()`.
+ * @param {Array[]} [options.folders] - The site's folders with pictures.
+ * @param {string} [options.baseUrl] - Drupal's address, for the others.
+ * @returns {object} `draw({ path, html })`, which gives a PNG of the card in a
+ *   page, and `close()`.
  */
 const createPainter = (
   config,
@@ -18,6 +24,8 @@ const createPainter = (
     timeout = 30000,
     idle = 60000,
     warn = (line) => console.warn(`[@druxt-contrib/seo] ${line}`),
+    folders = [],
+    baseUrl,
   } = {}
 ) => {
   let child
@@ -37,16 +45,19 @@ const createPainter = (
       execArgv: [],
       serialization: 'advanced',
     })
-    started.on('message', ({ id, error, picture, missing }) => {
-      const job = jobs.get(id)
-      if (!job) return
-      if (error) return job.end(new Error(error))
+    started.on('message', ({ id, error, picture, missing, lost }) => {
+      // One that took too long is gone.
+      const { page, end } = jobs.get(id) || LOST
+      if (error) return end(new Error(error))
       if (missing) {
         warn(
-          `The card of ${job.page.path} has letters that no font has: ${missing}. Add one that has them to druxt.seo.cards.fonts.`
+          `The card of ${page.path} has letters that no font has: ${missing}. Add one that has them to druxt.seo.cards.fonts.`
         )
       }
-      job.end(undefined, Buffer.from(picture))
+      for (const each of lost) {
+        warn(`The card of ${page.path} has no picture from ${each}.`)
+      }
+      end(undefined, Buffer.from(picture))
     })
     const fail = (error) => {
       if (child === started) child = undefined
@@ -58,7 +69,7 @@ const createPainter = (
     started.on('exit', () =>
       fail(new Error('The process that draws cards ended.'))
     )
-    started.send({ config })
+    started.send({ config: { ...config, site: { folders, baseUrl } } })
     return started
   }
 
@@ -94,7 +105,7 @@ const createPainter = (
         },
       }
       jobs.set(id, job)
-      child.send({ id, page })
+      child.send({ id, html: page.html })
     })
 
   return { draw, close }

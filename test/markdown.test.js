@@ -19,6 +19,7 @@ test.each([
   // As the shop's posts have at the end of a paragraph.
   ['a hard space', '<p>Tea.&nbsp;</p><p>Oil&nbsp;now</p>', 'Tea.\n\nOil now'],
   ['text about a tag', '<p>Use &lt;b&gt;</p>', 'Use \\<b>'],
+  ['a heading on two lines', '<h2>Hot<br>tea</h2>', '## Hot tea'],
   ['nothing', undefined, ''],
 ])('writes %s', (_, html, markdown) => {
   expect(toMarkdown(html, { siteUrl })).toBe(markdown)

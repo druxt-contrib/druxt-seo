@@ -162,6 +162,40 @@ test('asks to come back later when it has no files yet', async () => {
   expect(body).not.toContain('Drupal is away')
   // It needs nothing from Drupal.
   expect((await get('/robots.txt')).status).toBe(200)
+  // Drupal has the same rest as when there is an earlier copy.
+  await get('/sitemap.xml')
+  expect(read).toHaveBeenCalledTimes(1)
+  later(31)
+  await get('/sitemap.xml')
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+test('leaves what the sitemap excludes out of the llms files', async () => {
+  const { get } = await start({ sitemap: { exclude: ['/tea'] } })
+  for (const name of ['/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
+    expect((await get(name)).body).not.toContain('https://a.test/tea')
+  }
+})
+
+test('says why a file could not be made', async () => {
+  const broken = { ...document, title: undefined }
+  const read = async () => ({ homes: ['/'], documents: [broken] })
+  const { get } = await start({}, { read })
+  expect((await get('/llms.txt')).status).toBe(503)
+  expect(log.mock.calls.join()).toContain('/llms.txt')
+})
+
+test('stops quietly when the answer has already gone out', async () => {
+  const { files } = await start()
+  const response = {
+    headersSent: true,
+    writeHead: () => {
+      throw new Error('Already sent')
+    },
+    end: jest.fn(),
+  }
+  const request = { method: 'GET', url: '/llms.txt' }
+  await expect(files.handle(request, response)).resolves.toBeUndefined()
 })
 
 test('gives the documents to the site as well', async () => {
@@ -172,7 +206,7 @@ test('gives the documents to the site as well', async () => {
 })
 
 describe('a share card', () => {
-  const cards = 'v1'
+  const cards = true
   const address = cardUrl(siteUrl, '/tea', ['x'])
   const path = address.slice(siteUrl.length)
   const page = (image = address) =>
@@ -246,6 +280,14 @@ describe('a share card', () => {
     const { get, draw } = await startCards({ read })
     expect((await get(path)).status).toBe(200)
     expect(draw.mock.calls[0][0].document).toBeUndefined()
+  })
+
+  test('is drawn each time where nothing is to be kept', async () => {
+    const { get, draw } = await startCards({ keep: 0 })
+    const { headers } = await get(path)
+    expect(headers['cache-control']).toBe('no-store')
+    await get(path)
+    expect(draw).toHaveBeenCalledTimes(2)
   })
 
   test('makes room for others', async () => {

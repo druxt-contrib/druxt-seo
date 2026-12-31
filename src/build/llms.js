@@ -2,8 +2,14 @@ const { absoluteUrl, linkUrl, pageUrl } = require('../lib/urls')
 const { wordsFor } = require('../lib/text')
 const { escapeLine, siteMarkdown, toMarkdown } = require('./markdown')
 
-const languageName = (langcode) =>
-  new Intl.DisplayNames(['en'], { type: 'language' }).of(langcode)
+const languageName = (langcode) => {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(langcode)
+  } catch {
+    // Drupal lets a site make up its own.
+    return langcode
+  }
+}
 
 const item = (title, url, description) =>
   `- [${escapeLine(title)}](${linkUrl(url)})` +
@@ -21,7 +27,9 @@ const markedUrl = (siteUrl, path, query) =>
 
 /** A date as a day, where it is one. */
 const day = (date) => {
-  const [found = ''] = String(date || '').match(/^\d{4}-\d\d-\d\d/) || []
+  // `toJSON` gives nothing for a date that isn't one.
+  const text = date instanceof Date ? date.toJSON() : date
+  const [found = ''] = String(text || '').match(/^\d{4}-\d\d-\d\d/) || []
   return found
 }
 
@@ -37,13 +45,9 @@ const grouped = (items, key) => {
 /** Facts, one on each line however they were typed. */
 const factList = (lines) =>
   lines
-    .map((line) =>
-      String(line ?? '')
-        .replace(/\s+/g, ' ')
-        .trim()
-    )
+    .map((line) => escapeLine(String(line ?? '')))
     .filter(Boolean)
-    .map((line) => `- ${escapeLine(line)}`)
+    .map((line) => `- ${line}`)
     .join('\n')
 
 const file = (blocks) => `${blocks.filter(Boolean).join('\n\n')}\n`

@@ -25,7 +25,9 @@ druxt
 druxtjs
 esbenp
 esbuild
+flexbox
 freetype
+Fsecret
 gitleaks
 hverlin
 hyperscript
@@ -52,6 +54,7 @@ LOCKFILES
 markdownlint
 Metatag
 mise
+mixmark
 mkdist
 networkidle
 noindex

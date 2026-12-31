@@ -13,6 +13,8 @@
     // Loaded by path in the process that draws cards, from the site.
     "@resvg/resvg-js",
     "satori",
+    // Imported in a Vue file, which knip does not read.
+    "drupal-jsonapi-params",
     // Invoked by name from .gitlab-ci.yml and .github/workflows, never
     // imported. knip does not parse pipeline YAML.
     "jest-junit",

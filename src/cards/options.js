@@ -34,7 +34,7 @@ const fail = (problem) => {
  * @param {string} site.srcDir - The folder that `~` stands for.
  * @param {string[]} [site.from] - Where the site's packages are found from.
  * @returns {object} What `createPainter` needs, and `mark`, which is another
- *   one whenever the design is.
+ *   one whenever these are.
  */
 const resolveCards = (
   { siteUrl, name, cards },
@@ -57,9 +57,8 @@ const resolveCards = (
     }
   }
 
-  const { colors, design, fonts = [], logo, version } = cards
+  const { colors, fonts = [], logo, version } = cards
   const files = {
-    design: design ? fileOf('design', design) : join(__dirname, 'design.js'),
     fonts: [
       ...fonts.map((font) => {
         if (!font.name) fail('.fonts needs a name for each font')
@@ -72,7 +71,6 @@ const resolveCards = (
   const settings = {
     site: { name, url: siteUrl, host: new URL(siteUrl).host },
     colors: { ...COLORS, ...colors },
-    font: files.fonts[0].name,
     logo:
       files.logo &&
       `data:${TYPES[extname(files.logo).toLowerCase()]};base64,${readFileSync(
@@ -81,18 +79,10 @@ const resolveCards = (
   }
   return {
     settings,
-    design: files.design,
     fonts: files.fonts,
     satori: packageOf('satori'),
     resvg: packageOf('@resvg/resvg-js'),
-    mark: fingerprint(
-      JSON.stringify([
-        settings,
-        fonts,
-        version,
-        readFileSync(files.design, 'utf8'),
-      ])
-    ),
+    mark: fingerprint(JSON.stringify([settings, fonts, version])),
   }
 }
 

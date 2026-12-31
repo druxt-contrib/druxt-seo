@@ -28,9 +28,11 @@ const escapeText = (text) =>
     // One inside a word, as in `max_age`, means nothing.
     .replace(/(?<=[\p{L}\p{N}])\\_(?=[\p{L}\p{N}])/gu, '_')
 
-/** A line of plain text, such as a title, that may have `code` in it. */
+/** One line of plain text, such as a title, that may have `code` in it. */
 const escapeLine = (text) =>
   text
+    .replace(/\s+/g, ' ')
+    .trim()
     .split(/(`[^`]+`)/)
     .map((part, index) => (index % 2 ? part : escapeText(part)))
     .join('')
@@ -59,7 +61,7 @@ const toMarkdown = (html, { siteUrl, headingOffset = 0 }) => {
     filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
     replacement: (content, { nodeName }) => {
       const level = Math.min(Number(nodeName[1]) + headingOffset, 6)
-      return `\n\n${'#'.repeat(level)} ${content}\n\n`
+      return `\n\n${'#'.repeat(level)} ${content.replace(/\s*\n\s*/g, ' ')}\n\n`
     },
   })
   service.addRule('link', {

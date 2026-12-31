@@ -32,6 +32,14 @@ describe('a page is in the sitemap', () => {
     ],
     ['next to an excluded one', page('/users')],
     [
+      'that writes about tags',
+      page(
+        '/tea',
+        `<meta name="description" content="Add <meta name='robots' content='noindex'> and <link rel='canonical' href='/x'>">` +
+          canonical('https://a.test/tea')
+      ),
+    ],
+    [
       'that asks to be indexed',
       page(
         '/tea',
@@ -158,4 +166,18 @@ test('a pattern with a memory leaves out every page it fits', () => {
   for (const route of ['/tags/a', '/tags/b', '/tags/c']) {
     expect(isListed(page(route), memory)).toBe(false)
   }
+})
+
+test('reads a head as Nuxt minifies it', () => {
+  const { cardOf } = require('../src/build/cards')
+  const html =
+    `<meta property="og:title" content='Tea > coffee "x"'>` +
+    '<meta property="og:description" content="File > Save">' +
+    '<meta property=og:image content=https://a.test/og/t%C3%A9/x.png?v=1>'
+  const sections = [{ path: '/té', label: 'Té' }]
+  expect(cardOf(html, { ...options, sections })).toMatchObject({
+    title: 'Tea > coffee "x"',
+    description: 'File > Save',
+    label: 'Té',
+  })
 })

@@ -37,7 +37,8 @@ What search engines, share cards and assistants read of a
 - Gives each Druxt page its title, share tags and a canonical link to the
   frontend. Druxt's own canonical link names Drupal's address.
 - Has one helper for a component that knows more, such as a post's picture.
-- Draws a [share card](docs/cards.md) for each page, in the site's own design.
+- Draws a [share card](docs/cards.md) for each page, themed with a Druxt wrapper
+  component.
 - Makes `sitemap.xml` and `robots.txt`.
 - Makes [`llms.txt`](https://llmstxt.org) and `llms-full.txt`, with the text
   of the content you choose as Markdown.

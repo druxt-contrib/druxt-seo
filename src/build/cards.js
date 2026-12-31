@@ -37,13 +37,14 @@ const cardOf = (html, options) => {
   const path = cardPage(pathname)
   if (!path || !mark) return undefined
 
+  const own = decodeURI(path)
   return {
     address,
     title: titleOf(options, read('og:title')),
     description: read('og:description'),
     url: read('og:url'),
-    path: decodeURI(path),
-    label: sectionOf(sections, path).label || '',
+    path: own,
+    label: sectionOf(sections, own).label || '',
   }
 }
 

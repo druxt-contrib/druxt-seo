@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$1"
 dir=node_modules/@druxt-contrib/seo
 for f in dist/index.js dist/build/generate.js dist/lib/head.js \
-  dist/runtime/DruxtSeoPage.vue dist/templates/plugin.js \
+  dist/runtime/DruxtSeoPage.vue dist/runtime/DruxtSeoCard.vue dist/lib/card-mixin.js \
+  dist/templates/plugin.js \
   dist/cards/worker.js dist/cards/fonts/SourceSans3-Regular.ttf \
   dist/cards/fonts/SourceSans3-Bold.ttf dist/cards/fonts/OFL.txt; do
   test -f "$dir/$f" || { echo "missing from the tarball: $f" >&2; exit 1; }

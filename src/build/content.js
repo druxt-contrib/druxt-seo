@@ -65,10 +65,10 @@ const withOwn = (document, own) => {
 const finish = (documents) =>
   documents
     .map((document) => ({
-      label: 'Pages',
       ...document,
       title: String(document.title ?? ''),
       description: String(document.description ?? ''),
+      label: String(document.label ?? 'Pages'),
       lines: [].concat(document.lines ?? []),
     }))
     .filter(({ title, path }) => {
@@ -93,8 +93,6 @@ const finish = (documents) =>
  * @param {string} [options.endpoint] - The path of its JSON:API.
  * @param {object} [options.prefixes] - Druxt's URL prefix for each language.
  * @param {string[]} [options.languages] - The languages to read.
- * @param {object} [options.build] - The Nuxt instance, for which Druxt has
- *   already read Drupal's languages.
  * @param {object[]} options.content - The site's `druxt.seo.content`.
  * @param {Function} [options.documents] - The site's `druxt.seo.documents`.
  * @param {number} [options.timeout] - Milliseconds to wait for each answer.
@@ -116,7 +114,6 @@ const readDrupal = async ({
   endpoint,
   prefixes,
   languages,
-  build,
   content,
   timeout = 30000,
 }) => {
@@ -124,7 +121,15 @@ const readDrupal = async ({
   let druxt = client.connect(settings)
   if (languages.length) {
     // Drupal's own prefixes, under the ones that the site sets.
-    const known = await client.languages(druxt, { endpoint, build, prefixes })
+    const known = await client.languages(druxt, { endpoint, prefixes })
+    // Druxt guesses each one that Drupal doesn't give, even where it is away.
+    if (languages.some((each) => !known.find((o) => o.langcode === each))) {
+      await client.get(druxt, endpoint || '/jsonapi').catch(({ message }) => {
+        throw new Error(
+          `[@druxt-contrib/seo] Could not read the languages. ${message}`
+        )
+      })
+    }
     druxt = client.connect({
       ...settings,
       prefixes: Object.fromEntries(

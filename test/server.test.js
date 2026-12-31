@@ -36,7 +36,10 @@ test("a site's own server has the files and the cards", async () => {
   const image = 'https://a.test/og/tea.png?v=1'
   const files = createFiles(seo, {
     baseUrl: drupal.baseUrl,
-    render: async () => `<meta property="og:image" content="${image}">`,
+    render: async (path, { druxtSeoCard } = {}) =>
+      druxtSeoCard
+        ? '<div id="druxt-seo-card"><p>Tea</p></div>'
+        : `<meta property="og:image" content="${image}">`,
   })
   const server = createServer((request, response) =>
     files.handle(request, response, () => {
@@ -65,5 +68,42 @@ test('a site with no Drupal content needs no Drupal', async () => {
     documents: () => [{ path: '/tea', title: 'Tea' }],
   })
   expect(await files.build('sitemap.xml')).toContain('https://a.test/tea')
+  files.close()
+})
+
+test('a card gets the plain facts of its document', async () => {
+  const seen = []
+  const files = createFiles(
+    { siteUrl: 'https://a.test', name: 'Shop', cards: true },
+    {
+      render: async (path, context) => {
+        seen.push(context.druxtSeoCard)
+        return path && '<div id="druxt-seo-card"><p>Tea</p></div>'
+      },
+    }
+  )
+  const document = {
+    price: 4,
+    changed: new Date(0),
+    html: '<p>Long</p>',
+    markdown: 'Long',
+    make: () => {},
+  }
+  await files.draw({ path: '/tea', title: 'Tea', address: '/og', document })
+  // The page of a card is written with its data in it.
+  expect(seen[0].page).toEqual({
+    path: '/tea',
+    title: 'Tea',
+    document: { price: 4, changed: '1970-01-01T00:00:00.000Z' },
+  })
+  files.close()
+})
+
+test('a card needs the module in the site that renders it', async () => {
+  const files = createFiles(
+    { siteUrl: 'https://a.test', name: 'Shop', cards: true },
+    { render: async () => undefined }
+  )
+  await expect(files.draw({ path: '/tea' })).rejects.toThrow('no card')
   files.close()
 })

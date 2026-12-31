@@ -47,57 +47,92 @@ cards: {
 | `logo`    | none          | An SVG, PNG or JPEG file, drawn beside the name of the site |
 | `colors`  | dark on white | The `accent`, `background` and `text`                       |
 | `fonts`   | Source Sans 3 | [Fonts of your own](#other-alphabets)                       |
-| `design`  | the module's  | [A file that draws the card](#a-design-of-your-own)         |
 | `version` | none          | Change it to give every card a new address                  |
 
 The label over the title comes from [`sections`](heads.md#sections).
 
 ## A design of your own
 
-`design` is the path of a file that returns the card, as
-[Satori's elements](https://github.com/vercel/satori#overview):
+A card is a Druxt module, `DruxtSeoCard`. Theme it with a wrapper component, as
+you do for an entity:
 
-```js
-// assets/card.js
-module.exports = (page, { site, colors, logo }) => ({
-  type: 'div',
-  props: {
-    style: {
+```vue
+<!-- components/druxt/seo/card/node/article.vue -->
+<template>
+  <div
+    :style="{
       display: 'flex',
-      width: 1200,
-      height: 630,
-      padding: 80,
+      flexDirection: 'column',
+      width: '100%',
+      padding: '80px',
       background: colors.background,
       color: colors.text,
-      fontSize: 72,
-    },
-    children: `${page.title}, from ${site.name}`,
-  },
-})
+    }"
+  >
+    <h1 style="font-size: 72px">{{ page.title }}</h1>
+    <p style="font-size: 36px">{{ entity.attributes.field_price }}</p>
+  </div>
+</template>
+
+<script>
+import { DruxtSeoCardMixin } from '@druxt-contrib/seo'
+
+export default {
+  mixins: [DruxtSeoCardMixin],
+  druxt: { query: { fields: ['field_price'] } },
+}
+</script>
 ```
 
-```js
-cards: { design: '~/assets/card.js' },
-```
+Druxt takes the first of these that the site has:
 
-| Field of `page` | Description                                                         |
-| --------------- | ------------------------------------------------------------------- |
-| `title`         | The title on the card                                               |
-| `description`   | The description of the page                                         |
-| `label`         | The label of its section                                            |
-| `path`, `url`   | Where it is                                                         |
-| `document`      | What [`content` or `documents`](files.md#content-entries) has on it |
+| File in `components/druxt/seo/card/` | Used for                                                     |
+| ------------------------------------ | ------------------------------------------------------------ |
+| `node/article.vue`                   | A page of one type, here `node--article`                     |
+| `default.vue`                        | Every other page, also one that isn't in Drupal              |
+| none                                 | The module's own design, with your `colors`, `logo`, `fonts` |
 
-A design can use anything that the document has, such as a price. Give the same
-facts to the page's head in `card`, so that the address of the picture changes
-with them:
+The mixin gives the wrapper its props:
+
+| Prop       | Description                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`     | `title`, `description`, `label`, `path`, `url`, and the `document` that [`content` or `documents`](files.md#content-entries) has, without its text |
+| `entity`   | The page's entity in Drupal. A page of your own has none                                                                                           |
+| `included` | The resources that `druxt.query.include` asks for                                                                                                  |
+| `site`     | `name`, `url` and `host`                                                                                                                           |
+| `colors`   | The colors in the settings                                                                                                                         |
+| `logo`     | The logo in the settings, for the `src` of an `<img>`                                                                                              |
+
+### Styles and pictures
+
+A card is drawn by Satori and not by a browser, so it knows
+[a part of CSS](https://github.com/vercel/satori#css):
+
+- Styles go in `style`. A `<style>` block has no effect.
+- Classes are read as Tailwind's own, without your theme.
+- Layout is flexbox. An element with others in it is a column, or a row for
+  words, unless it says something else.
+- Pictures can be PNG, JPEG, GIF or SVG. They come from `static/`, the site's
+  build, Drupal or a full address. One that can't be read is left out, with a
+  warning.
+
+### See it while you work
+
+Run `nuxt dev` and open `http://localhost:3000/og/tea/green.png`, for the page
+`/tea/green`. Reload it after each change.
+
+### Changes and addresses
+
+A card has a new address when its title, description or label changes, and when
+one of the wrappers does. For anything else that it shows, such as a price, give
+the page's head the same facts:
 
 ```js
 this.$druxtSeo.head({ title, card: [price] })
 ```
 
-Node loads this file as it is, without the site's Babel or aliases. Change
-`version` when a file that the design loads has changed.
+Change `version` in the settings when another file that a wrapper uses has
+changed.
 
 ## Other alphabets
 
@@ -126,6 +161,10 @@ a card the first time it's asked for, and then keeps the last 200.
 
 The end of a card's address changes when the card does. The services that keep a
 copy see a new picture, and fetch it.
+
+The module draws from a page of its own in the site, at `/_druxt-seo/card/`.
+Visitors get a 404 there. Middleware that sends visitors elsewhere, such as to
+sign in, has to let that path through.
 
 A picture of your own at the same path in `static/og` is used in place of a
 drawn one.

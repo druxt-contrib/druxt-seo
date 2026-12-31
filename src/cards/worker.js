@@ -4,6 +4,8 @@
  */
 const { readFileSync } = require('fs')
 const { pathToFileURL } = require('url')
+const { cardElements } = require('./html')
+const { loadPictures } = require('./pictures')
 
 const size = { width: 1200, height: 630 }
 
@@ -14,11 +16,10 @@ const load = async (file) => {
 }
 
 let tools
-const start = async ({ design, fonts, satori, resvg, settings }) => ({
-  design: await load(design),
+const start = async ({ fonts, satori, resvg, site }) => ({
   satori: await load(satori),
   Resvg: (await load(resvg)).Resvg,
-  settings,
+  site,
   fonts: fonts.map(({ path, name, weight, style = 'normal' }) => ({
     name,
     weight,
@@ -27,10 +28,24 @@ const start = async ({ design, fonts, satori, resvg, settings }) => ({
   })),
 })
 
-const draw = async (page) => {
-  const { design, satori, Resvg, settings, fonts } = await tools
+const draw = async (html) => {
+  const { satori, Resvg, fonts, site } = await tools
+  const card = cardElements(html)
+  if (!card) {
+    throw new Error(
+      'The site gave no card. Is @druxt-contrib/seo in its modules?'
+    )
+  }
+  const root = {
+    type: 'div',
+    props: {
+      style: { ...size, display: 'flex', fontFamily: fonts[0].name },
+      children: [card],
+    },
+  }
+  const lost = await loadPictures(root, site)
   const missing = new Set()
-  const svg = await satori(await design(page, settings), {
+  const svg = await satori(root, {
     ...size,
     fonts,
     // Satori asks for the letters that no font has.
@@ -42,10 +57,11 @@ const draw = async (page) => {
   return {
     picture: new Resvg(svg).render().asPng(),
     missing: [...missing].join(''),
+    lost,
   }
 }
 
-process.on('message', async ({ config, id, page }) => {
+process.on('message', async ({ config, id, html }) => {
   if (config) {
     tools = start(config)
     // Each card reports what went wrong here.
@@ -53,7 +69,7 @@ process.on('message', async ({ config, id, page }) => {
     return
   }
   try {
-    process.send({ id, ...(await draw(page)) })
+    process.send({ id, ...(await draw(html)) })
   } catch (error) {
     process.send({ id, error: error.message })
   }

@@ -12,15 +12,19 @@ const escapeXml = (text) =>
 /** The attributes of each tag of a name in a page's head. */
 const headTags = (html, name) => {
   const [head] = html.split(/<\/head>/i)
-  const tags = head.match(new RegExp(`<${name}\\b[^>]*>`, 'gi')) || []
-  return tags.map((tag) => {
-    const attributes = {}
-    const pattern = /([\w:-]+)=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g
-    for (const [, key, double, single, bare] of tag.matchAll(pattern)) {
-      attributes[key.toLowerCase()] = double || single || bare || ''
-    }
-    return attributes
-  })
+  // Each tag whole, since a value can have a `>` or a tag of its own in it.
+  const tags = head.match(/<[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>/gi) || []
+  const own = new RegExp(`^<${name}\\b`, 'i')
+  return tags
+    .filter((tag) => own.test(tag))
+    .map((tag) => {
+      const attributes = {}
+      const pattern = /([\w:-]+)=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g
+      for (const [, key, double, single, bare] of tag.matchAll(pattern)) {
+        attributes[key.toLowerCase()] = double || single || bare || ''
+      }
+      return attributes
+    })
 }
 
 const isExcluded = (path, pattern) =>
@@ -30,6 +34,12 @@ const isExcluded = (path, pattern) =>
       (pattern !== '/' && path.startsWith(`${pattern.replace(/\/$/, '')}/`))
     : // `test` starts where it last stopped, for a pattern with a `g`.
       path.search(pattern) !== -1
+
+/** Whether the site's options leave a page's `path` in the files. */
+const isOpen =
+  ({ sitemap }) =>
+  ({ path }) =>
+    !sitemap.exclude.some((pattern) => isExcluded(path, pattern))
 
 /**
  * Whether a page that was generated belongs in the sitemap: one that worked,
@@ -42,10 +52,9 @@ const isExcluded = (path, pattern) =>
  * @param {object} options - The module's options.
  * @returns {boolean} Whether to list it.
  */
-const isListed = ({ route, html, errors = [] }, { siteUrl, sitemap }) => {
-  if (errors.length) return false
-  if (sitemap.exclude.some((pattern) => isExcluded(route, pattern)))
-    return false
+const isListed = ({ route, html, errors = [] }, options) => {
+  const { siteUrl } = options
+  if (errors.length || !isOpen(options)({ path: route })) return false
 
   const robots = headTags(html, 'meta').filter(
     ({ name = '' }) => name.toLowerCase() === 'robots'
@@ -74,14 +83,12 @@ const isListed = ({ route, html, errors = [] }, { siteUrl, sitemap }) => {
  * @param {object[]} site.documents - Its content.
  * @returns {object[]} Pages, each with a `path` and maybe `changed`.
  */
-const listPages = ({ sitemap }, { homes, documents }) =>
+const listPages = (options, { homes, documents }) =>
   [
     ...homes.map((path) => ({ path })),
     ...documents.filter((document) => document.sitemap !== false),
-    ...sitemap.paths.map((path) => ({ path })),
-  ].filter(
-    ({ path }) => !sitemap.exclude.some((pattern) => isExcluded(path, pattern))
-  )
+    ...options.sitemap.paths.map((path) => ({ path })),
+  ].filter(isOpen(options))
 
 /** The day of a date, in UTC. A wrong one is worse than none. */
 const lastmod = (changed) => {
@@ -146,5 +153,6 @@ module.exports = {
   buildSitemap,
   headTags,
   isListed,
+  isOpen,
   listPages,
 }

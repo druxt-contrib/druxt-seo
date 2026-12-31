@@ -1,7 +1,7 @@
 const { cardPage } = require('../lib/urls')
 const { cardOf, documentOf } = require('./cards')
 const { buildLlms, buildLlmsFull } = require('./llms')
-const { buildRobots, buildSitemap, listPages } = require('./sitemap')
+const { buildRobots, buildSitemap, isOpen, listPages } = require('./sitemap')
 
 const TEXT = 'text/plain; charset=utf-8'
 
@@ -17,11 +17,13 @@ const FILES = {
   'robots.txt': { type: TEXT, build: buildRobots, alone: true },
   'llms.txt': {
     type: TEXT,
-    build: (options, { documents }) => buildLlms(options, documents),
+    build: (options, { documents }) =>
+      buildLlms(options, documents.filter(isOpen(options))),
   },
   'llms-full.txt': {
     type: TEXT,
-    build: (options, { documents }) => buildLlmsFull(options, documents),
+    build: (options, { documents }) =>
+      buildLlmsFull(options, documents.filter(isOpen(options))),
   },
 }
 
@@ -33,8 +35,7 @@ const FILES = {
  * @param {object} parts.options - The module's options.
  * @param {Function} parts.read - Reads the site, as `readSite` does.
  * @param {string[]} [parts.names] - The files to serve.
- * @param {string} [parts.cards] - The mark of the design, where cards are
- *   drawn.
+ * @param {boolean} [parts.cards] - Whether cards are drawn.
  * @param {Function} [parts.render] - Gives the HTML of a page, by its path.
  * @param {Function} [parts.draw] - Draws a card, as `createPainter` does.
  * @param {number} [parts.keep] - The most cards to hold.
@@ -58,11 +59,15 @@ const createFiles = ({
   const brief = `public, max-age=${maxAge}`
   let site
   let until = 0
+  let problem
   let reading
 
   /** The site, read again when its time is up. One read serves all who wait. */
   const load = async () => {
-    if (site && Date.now() < until) return site
+    if (Date.now() < until) {
+      if (site) return site
+      throw problem
+    }
     reading =
       reading ||
       read()
@@ -72,10 +77,11 @@ const createFiles = ({
         })
         .catch((error) => {
           log(`Could not read the site. ${error.message}`)
+          problem = error
+          until = Date.now() + RETRY * 1000
           // An old file is better than none: a search engine that finds no
           // sitemap can forget the pages in it.
           if (!site) throw error
-          until = Date.now() + RETRY * 1000
         })
         .finally(() => (reading = undefined))
     await reading
@@ -108,6 +114,7 @@ const createFiles = ({
     const { documents } = await load().catch(() => ({ documents: [] }))
     const document = documentOf(documents, card.path)
     const picture = await draw({ ...card, document })
+    if (!keep) return picture
     drawn.set(card.address, picture)
     if (drawn.size > keep) drawn.delete(drawn.keys().next().value)
     return picture
@@ -115,31 +122,30 @@ const createFiles = ({
 
   const sendCard = async (address, request, response, next) => {
     const [pathname] = address.split('?')
-    let current = address
-    if (!drawn.has(address)) {
+    let card = { address, picture: drawn.get(address) }
+    if (!card.picture) {
       // Requests for a new card come together, and share the work.
       if (!drawing.has(address)) {
         const work = render(cardPage(pathname))
           .then((html) => cardOf(html, options))
-          .then(async (card) => {
-            if (!card || card.address.split('?')[0] !== pathname) return
-            if (!drawn.has(card.address)) await drawCard(card)
-            return card.address
+          .then(async (found) => {
+            if (!found || found.address.split('?')[0] !== pathname) return
+            const picture = drawn.get(found.address) || (await drawCard(found))
+            return { address: found.address, picture }
           })
           .finally(() => drawing.delete(address))
         drawing.set(address, work)
       }
-      current = await drawing.get(address)
-      if (!current) return next()
+      card = await drawing.get(address)
+      if (!card) return next()
     }
-    const picture = drawn.get(current)
-    drawn.delete(current)
-    drawn.set(current, picture)
-    send(request, response, picture, {
+    if (drawn.delete(card.address)) drawn.set(card.address, card.picture)
+    // The address of a card changes when the card does.
+    const lasting =
+      card.address === address ? 'public, max-age=31536000, immutable' : brief
+    send(request, response, card.picture, {
       'Content-Type': 'image/png',
-      // The address of a card changes when the card does.
-      'Cache-Control':
-        current === address ? 'public, max-age=31536000, immutable' : brief,
+      'Cache-Control': keep ? lasting : 'no-store',
     })
   }
 
@@ -154,7 +160,11 @@ const createFiles = ({
       if (isCard) return await sendCard(url, request, response, next)
       send(request, response, await build(name), headers(name))
     } catch (error) {
-      if (isCard) log(`Could not draw ${pathname}. ${error.message}`)
+      if (error !== problem) {
+        log(`Could not make ${pathname}. ${error.message}`)
+      }
+      // Another part of the site's server gave up on this one.
+      if (response.headersSent) return
       response.writeHead(503, { 'Content-Type': TEXT, 'Retry-After': RETRY })
       response.end('Not ready yet. Try again soon.')
     }

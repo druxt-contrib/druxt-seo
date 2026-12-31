@@ -265,3 +265,25 @@ test("marks the site's own links as well, and no others", () => {
   expect(text).toContain('(https://a.test/find?a=b&from=llms#c)')
   expect(text).toContain('(https://druxtjs.org)')
 })
+
+test('keeps what a site typed on one line', () => {
+  const typed = { ...tea, title: 'Tea\nnow', description: 'One\n\n## Two' }
+  const index = buildLlms(options, [{ ...typed, label: 'Our\nblog' }])
+  expect(index).toContain('Tea now](https://a.test/blog/tea): One ## Two')
+  expect(index).toContain('## Our blog\n')
+  expect(buildLlmsFull(options, [typed])).toContain('## Tea now\n')
+})
+
+test('has the day of a date, as front matter gives one', () => {
+  const published = new Date('2026-12-22T09:55:47Z')
+  const text = buildLlmsFull(options, [
+    { ...tea, published },
+    { ...tea, published: new Date('never') },
+  ])
+  expect(text.match(/Published: .*/g)).toEqual(['Published: 2026-12-22'])
+})
+
+test('has a language by its code where it has no name', () => {
+  const documents = [{ ...tea, langcode: 'es_MX' }]
+  expect(buildLlms(options, documents)).toContain('In es_MX:')
+})

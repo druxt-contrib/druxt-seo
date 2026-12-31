@@ -41,6 +41,15 @@ head too. Move that to the wrapper of the view mode that has a page of its own.
 **A card is a 404 on a site that runs.** The server draws a card for a page that
 opens without an error or a redirect, and has no picture of its own.
 
+**A design doesn't show.** Its file has to be under `components/druxt/seo/card/`,
+with the name of the [type of the page](cards.md#a-design-of-your-own).
+
+**"The site gave no card".** Something in the site answered for the module's own
+page. See [how cards reach a visitor](cards.md#how-they-reach-a-visitor).
+
+**A build stops with "Expected `<div>`".** Satori doesn't know the `display` in
+that element's style. Use `flex`.
+
 ## The sitemap
 
 **A page is missing.** Look at the page's source. It has to have a canonical

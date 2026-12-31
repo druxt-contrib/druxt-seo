@@ -51,8 +51,14 @@ const seo = {
   content: [{ type: 'node--article', label: 'Blog' }],
 }
 
+/** The page that a card is drawn from. */
+let card
+beforeEach(() => {
+  card = { html: '<div id="druxt-seo-card"><p>Tea</p></div>' }
+})
+
 /** The module in a site, and what `nuxt generate` calls. */
-const setUp = (options = seo, druxt = {}) => {
+const setUp = (options = seo, { exclude = [], ...druxt } = {}) => {
   const hooks = {}
   const site = {
     options: {
@@ -61,12 +67,17 @@ const setUp = (options = seo, druxt = {}) => {
       buildDir: join(dir, '.nuxt'),
       srcDir: dir,
       dir: { static: 'static' },
-      generate: { dir: join(dir, 'dist') },
+      generate: { dir: join(dir, 'dist'), exclude },
       druxt: { baseUrl: drupal.baseUrl, seo: options, ...druxt },
     },
-    nuxt: { hook: (name, fn) => (hooks[name] = fn) },
+    nuxt: {
+      hook: (name, fn) => (hooks[name] = fn),
+      server: { renderRoute: async () => card },
+    },
+    addLayout: () => {},
     addPlugin: () => {},
     addServerMiddleware: () => {},
+    extendBuild: () => {},
     extendRoutes: () => {},
   }
   SeoModule.call(site)
@@ -104,6 +115,15 @@ const read = (name) => readFileSync(join(dir, 'dist', name), 'utf8')
 
 test('generates the pages that nothing links to, once each', async () => {
   expect(await setUp()(['/', '/tea/'])).toEqual(['/', '/tea/', '/té'])
+})
+
+test("adds no page that the site's own options leave out", async () => {
+  const documents = () =>
+    ['/a', '/private/b', '/c d'].map((path) => ({ path, title: path }))
+  const exclude = [/^\/private/g, '/c d']
+  const generate = setUp({ ...seo, documents }, { exclude })
+  expect(await generate(['/'])).toEqual(['/', '/a'])
+  expect(read('llms.txt')).not.toContain('private')
 })
 
 test('writes the four files', async () => {
@@ -167,12 +187,8 @@ describe('share cards', () => {
   })
 
   test('stop the build when one cannot be drawn', async () => {
-    writeFileSync(
-      join(dir, 'card.js'),
-      'module.exports = () => { throw new Error("no ink") }'
-    )
-    const generate = setUp({ ...seo, cards: { design: './card.js' } })
-    await expect(generate(['/'])).rejects.toThrow('no ink')
+    card = { error: { statusCode: 404, message: 'no ink' } }
+    await expect(setUp(cards)(['/'])).rejects.toThrow('no ink')
   })
 
   test('never leave the folder they are for', async () => {

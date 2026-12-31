@@ -37,8 +37,14 @@ module.exports = (nuxt, site, options, files) => {
     const known = new Set(routes.map(({ route }) => pageUrl(siteUrl, route)))
     for (const { path } of documents) {
       const url = pageUrl(siteUrl, path)
+      // Nuxt has looked at its own list before this one.
+      const isLeftOut = (site.generate.exclude || []).some((pattern) =>
+        typeof pattern === 'string'
+          ? pattern === path
+          : path.search(pattern) !== -1
+      )
       // Encoded, since Nuxt decodes it.
-      if (!known.has(url)) {
+      if (!known.has(url) && !isLeftOut) {
         routes.push({ route: pageUrl('', path), payload: null })
       }
       known.add(url)
