@@ -115,7 +115,7 @@ drush('php:eval %s', <<<'PHP'
       'type' => 'article',
       'title' => $title,
       'path' => ['alias' => $alias],
-      'body' => ['value' => "<p>All about $title.</p><h2>How</h2><p>See <a href='/green-tea'>green tea</a>.</p>", 'format' => 'basic_html'],
+      'body' => ['summary' => "$title in a line.", 'value' => "<p>All about $title.</p><h2>How</h2><p>See <a href='/green-tea'>green tea</a>.</p>", 'format' => 'basic_html'],
       'status' => $published,
       'promote' => $promoted,
     ])->save();

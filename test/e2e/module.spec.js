@@ -37,6 +37,21 @@ test.describe('the example application', () => {
       'content',
       'Quiet tea · Druxt SEO'
     )
+    // From the site's wrapper component for a post.
+    for (const name of ['name="description"', 'property="og:description"']) {
+      const tag = page.locator(`meta[${name}]`)
+      await expect(tag).toHaveCount(1)
+      await expect(tag).toHaveAttribute('content', 'Quiet tea in a line.')
+    }
+    await expect(page.locator('meta[property="og:type"]')).toHaveAttribute(
+      'content',
+      'article'
+    )
+    const data = page.locator('script[type="application/ld+json"]')
+    expect(JSON.parse(await data.textContent())).toMatchObject({
+      '@type': 'BlogPosting',
+      headline: 'Quiet tea',
+    })
   })
 
   test('has the address of the page a visitor goes on to', async ({ page }) => {
@@ -60,7 +75,7 @@ test.describe('the example application', () => {
     }
     expect(await read('/robots.txt')).toContain('/sitemap.xml')
     expect(await read('/llms.txt')).toContain(
-      '- [Quiet tea](http://localhost:3000/quiet-tea): All about Quiet tea.'
+      '- [Quiet tea](http://localhost:3000/quiet-tea): Quiet tea in a line.'
     )
     const text = await read('/llms-full.txt')
     expect(text).toContain('See [green tea](http://localhost:3000/green-tea).')

@@ -1,0 +1,49 @@
+# Troubleshooting
+
+- [The build stops](#the-build-stops)
+- [Share tags](#share-tags)
+- [The sitemap](#the-sitemap)
+- [llms.txt](#llmstxt)
+
+## The build stops
+
+**"must be the site's full address".** Set `druxt.seo.siteUrl`, with its
+`https://`.
+
+**"Could not read".** The rest of the message has Drupal's answer. Open the
+address in it as a visitor who isn't signed in:
+
+- A 403 means that visitors can't read that type of content. Give the anonymous
+  role the permission in Drupal, or take the type out of `content`.
+- "Drupal has no such type" means that JSON:API has another name for it. The
+  list at `/jsonapi` has them all.
+
+## Share tags
+
+**The canonical link has the wrong address.** Links use `siteUrl` as it was
+when the site was built, so build again after a change.
+
+**A page has the site's description.** Drupal's title is all that the module
+knows of a page. Its wrapper can [say more](heads.md#a-page-that-says-more).
+
+**A page has the title of something else.** Another component on it sets a
+head too. Move that to the wrapper of the view mode that has a page of its own.
+
+## The sitemap
+
+**A page is missing.** Look at the page's source. It has to have a canonical
+link to its own address, and no `noindex`.
+
+**A page in `pages/` is missing.** It has no canonical link until
+[it asks for a head](heads.md#pages-of-your-own).
+
+**It's an old one.** The site has a `sitemap.xml` in `static/`.
+
+## llms.txt
+
+**An item is missing.** The build warns of each one that has no path. Give it
+an alias in Drupal, or a `path` in `document`.
+
+**The order is wrong in a translated site.** Drupal sorts by the titles and
+dates of every translation together. Leave out `sort`, or sort by a field that
+isn't translated.

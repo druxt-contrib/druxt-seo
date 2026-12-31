@@ -1,10 +1,12 @@
 actionlint
 # Add a term here rather than switching the check off for a file.
+apos
 autobuild
 automerge
 badgen
 behaviour
 bookworm
+Caliente
 cloudflared
 Codespaces
 colour
@@ -25,11 +27,14 @@ freetype
 gitleaks
 hverlin
 hyperscript
+Inicio
 interruptible
 jsonapi
 knip
 Ksection
 Lando
+langcode
+lastmod
 libfreetype
 libicu
 libjpeg
@@ -43,12 +48,14 @@ llms
 lndo
 LOCKFILES
 markdownlint
+Metatag
 mise
 mkdist
 networkidle
 noindex
 nproc
 Nuxt
+nuxtjs
 nvm
 nvmrc
 opcache
@@ -60,6 +67,7 @@ siroc
 sqlite
 transpiles
 turndown
+Unbr
 unparseable
 vfox
 viewports
