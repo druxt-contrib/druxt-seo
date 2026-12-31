@@ -6,14 +6,13 @@ import { resolveOptions } from '../src/options'
 const localVue = createLocalVue()
 
 /** The head of a page that Druxt resolved to `value`. */
-const headOf = (path, value, languages = []) => {
+const headOf = (path, value, langcode) => {
   const options = resolveOptions({
     siteUrl: 'https://a.test',
     name: 'Shop',
     title: 'Tea by post',
-    languages,
   })
-  const $route = { path, fullPath: path, meta: {} }
+  const $route = { path, fullPath: path, meta: langcode ? { langcode } : {} }
   const { vm } = shallowMount(DruxtSeoPage, {
     localVue,
     propsData: { value },
@@ -50,9 +49,7 @@ test("the front page has the site's title and address", () => {
 
 test('the front page of a language has the address of the language', () => {
   const route = { label: 'Inicio', isHomePath: true }
-  expect(headOf('/es/node', route, ['en', 'es']).canonical).toBe(
-    'https://a.test/es'
-  )
+  expect(headOf('/es/node', route, 'es').canonical).toBe('https://a.test/es')
 })
 
 test('a page that is still loading has a head', () => {

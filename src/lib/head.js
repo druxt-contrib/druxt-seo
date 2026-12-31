@@ -77,11 +77,9 @@ const buildHead = (options, page) => {
  *
  * @param {object} options - The module's options.
  * @param {object} context - The Nuxt context.
- * @returns {object} `head(page)`, for a component's own `head()`, and
- *   `options`.
+ * @returns {object} `head(page)`, for a component's own `head()`.
  */
 const createSeo = (options, { app, route }) => ({
-  options,
   head: (page = {}) => {
     // The root instance's route is reactive, so a head in a layout follows it.
     const { path } = (app.router.app || {}).$route || route

@@ -1,3 +1,13 @@
+/** One spelling of a path, from either an encoded or a plain one. */
+const encode = (path) => {
+  try {
+    return encodeURI(decodeURI(path))
+  } catch {
+    // A bare `%`, so it was never encoded.
+    return encodeURI(path)
+  }
+}
+
 /**
  * The address of a page on the site, one for each page: without a trailing
  * slash, except for the home page.
@@ -7,7 +17,7 @@
  * @returns {string} The page's full address.
  */
 const pageUrl = (siteUrl, path) =>
-  siteUrl + (String(path || '').replace(/\/+$/, '') || '/')
+  siteUrl + (encode(String(path || '')).replace(/\/+$/, '') || '/')
 
 /**
  * The full address of a file. One that names a host keeps it.

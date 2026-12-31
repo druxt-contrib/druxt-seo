@@ -13,14 +13,13 @@ function DruxtSeoModule(moduleOptions = {}) {
     ...moduleOptions,
   })
 
-  const { siteUrl, name, title, description, card, twitter, languages } =
-    options
+  const { siteUrl, name, title, description, card, twitter } = options
   this.addPlugin({
     src: join(__dirname, 'templates/plugin.js'),
     fileName: 'druxt-seo.js',
     options: {
       head: join(__dirname, 'lib/head.js'),
-      seo: { siteUrl, name, title, description, card, twitter, languages },
+      seo: { siteUrl, name, title, description, card, twitter },
     },
   })
 
@@ -29,15 +28,13 @@ function DruxtSeoModule(moduleOptions = {}) {
     '@druxt-contrib/seo',
   ]
 
-  // Every module has run by the time a build starts, so Druxt's routes are
-  // there wherever this one is in the list.
+  // Druxt's router adds its routes when every module is done, so this waits
+  // for the build, and takes only those that still have the router's own page.
+  const routerPage = join(this.options.buildDir, 'components/druxt-router.js')
   this.nuxt.hook('build:before', () => {
     this.extendRoutes((routes) => {
       for (const route of routes) {
-        if (
-          String(route.name).startsWith('druxt-router') &&
-          /[\\/]druxt-router[\\/]/.test(route.component)
-        ) {
+        if (route.component === routerPage) {
           route.component = join(__dirname, 'runtime/DruxtSeoPage.vue')
         }
       }

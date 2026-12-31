@@ -25,6 +25,16 @@ const baseUrl =
   'http://druxt-seo.ddev.site'
 
 export default {
-  buildModules: ['druxt', '@druxt-contrib/seo'],
-  druxt: { baseUrl },
+  // No pages/ folder: Druxt's router renders every path, and the module gives
+  // each one its title, canonical link and share tags.
+  modules: ['druxt-site', '@druxt-contrib/seo'],
+  druxt: {
+    baseUrl,
+    seo: {
+      siteUrl: process.env.SITE_URL || 'http://localhost:3000',
+      name: 'Druxt SEO',
+      title: 'Druxt SEO example',
+      description: 'A Drupal site with a Druxt frontend.',
+    },
+  },
 }
