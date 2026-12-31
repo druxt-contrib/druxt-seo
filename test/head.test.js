@@ -52,7 +52,7 @@ describe('a page with details of its own', () => {
 test('a page with none has those of the site', () => {
   const head = buildHead(options, { path: '/' })
   expect(head.title).toBe('Tea by post')
-  expect(meta(head, 'og:title')).toBe('Tea by post')
+  expect(meta(head, 'og:title')).toBe('Tea by post · Shop')
   expect(meta(head, 'description')).toBe('All the tea.')
   expect(meta(head, 'og:type')).toBe('website')
   expect(meta(head, 'og:image')).toBe('https://a.test/og/site.png')
@@ -68,6 +68,7 @@ test('a page with none has those of the site', () => {
 
 test('nothing is written empty', () => {
   const head = buildHead(bare, { path: '/' })
+  expect(meta(head, 'og:title')).toBe('Shop')
   expect(meta(head, 'twitter:card')).toBe('summary')
   expect(head.meta.filter(({ content }) => !content)).toEqual([])
   expect(entry(head, 'og:image')).toBeUndefined()
@@ -97,6 +98,36 @@ test('structured data cannot end its script', () => {
   expect(head.__dangerouslyDisableSanitizersByTagID).toEqual({
     [hid]: ['innerHTML'],
   })
+})
+
+test('structured data of each type has a tag of its own', () => {
+  const tags = (graphs) =>
+    buildHead(options, { path: '/', graphs }).script.map(({ hid }) => hid)
+  // A page's product joins the layout's company, and replaces a product.
+  expect(tags([{ '@type': 'Organization' }, { '@type': 'WebSite' }])).toEqual([
+    'druxt-seo-Organization',
+    'druxt-seo-WebSite',
+  ])
+  expect(
+    tags([
+      { '@type': 'Event' },
+      { '@type': 'Event' },
+      { '@type': ['Product', 'Book'] },
+      { '@graph': [] },
+    ])
+  ).toEqual([
+    'druxt-seo-Event',
+    'druxt-seo-Event-1',
+    'druxt-seo-Product-Book',
+    'druxt-seo-graph',
+  ])
+})
+
+test("$druxtSeo.describe makes a description of Drupal's HTML", () => {
+  const { describe: summary } = createSeo(options, { app: { router: {} } })
+  expect(summary('<p>Hot &amp; dry.</p>')).toBe('Hot & dry.')
+  expect(summary(`<p>${'word '.repeat(60)}</p>`)).toMatch(/^.{100,160}…$/)
+  expect(summary(null)).toBe('')
 })
 
 describe('$druxtSeo.head', () => {

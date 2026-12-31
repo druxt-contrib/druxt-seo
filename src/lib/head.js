@@ -1,17 +1,26 @@
+const { plainText, shortDescription } = require('./text')
 const { absoluteUrl, pageUrl } = require('./urls')
 
 const named = (name, content) => ({ hid: name, name, content })
 const property = (name, content) => ({ hid: name, property: name, content })
 
 /**
- * Structured data as a script. JSON with its `<` written as an escape, so
- * that no text from Drupal can end the script.
+ * Structured data as scripts, named by type: a page adds to what the layout
+ * has, and replaces data of the same type. It is JSON with its `<` written as
+ * an escape, so that no text from Drupal can end the script.
  */
-const jsonLd = (graph, i) => ({
-  hid: `druxt-seo-${i}`,
-  type: 'application/ld+json',
-  innerHTML: JSON.stringify(graph).replace(/</g, '\\u003c'),
-})
+const jsonLd = (graphs) => {
+  const seen = {}
+  return graphs.map((graph) => {
+    const type = [].concat(graph['@type'] || 'graph').join('-')
+    const count = (seen[type] = (seen[type] || 0) + 1) - 1
+    return {
+      hid: `druxt-seo-${type}${count ? `-${count}` : ''}`,
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify(graph).replace(/</g, '\\u003c'),
+    }
+  })
+}
 
 /**
  * The head of a page, for Vue Meta. Each entry has a `hid`, so a component
@@ -33,11 +42,11 @@ const buildHead = (options, page) => {
   const { image, type = 'website', robots, graphs = [] } = page
   const url = pageUrl(siteUrl, page.path)
   const title = page.title || options.title
-  const shareTitle = page.title ? `${title} · ${name}` : title
+  const shareTitle = title === name ? name : `${title} · ${name}`
   const description = page.description || options.description
   const picture = image || options.card
   const shareImage = picture && absoluteUrl(siteUrl, picture)
-  const script = graphs.map(jsonLd)
+  const script = jsonLd(graphs)
 
   return {
     title,
@@ -77,9 +86,11 @@ const buildHead = (options, page) => {
  *
  * @param {object} options - The module's options.
  * @param {object} context - The Nuxt context.
- * @returns {object} `head(page)`, for a component's own `head()`.
+ * @returns {object} `head(page)`, for a component's own `head()`, and
+ *   `describe(html)`, for the description of one.
  */
 const createSeo = (options, { app, route }) => ({
+  describe: (html) => shortDescription(plainText(html)),
   head: (page = {}) => {
     // The root instance's route is reactive, so a head in a layout follows it.
     const { path } = (app.router.app || {}).$route || route

@@ -20,7 +20,7 @@ test.describe('the example application', () => {
     )
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
       'content',
-      'Druxt SEO example'
+      'Druxt SEO example · Druxt SEO'
     )
   })
 

@@ -22,6 +22,7 @@ const setUp = async (seo, moduleOptions, routerFirst = true) => {
   const container = {
     options: {
       build: {},
+      publicRuntimeConfig: { own: true },
       buildDir: '/site/.nuxt',
       srcDir: '/site',
       dir: { pages: 'pages' },
@@ -64,17 +65,21 @@ test('stops for options that cannot work', async () => {
 })
 
 test("takes the module's own options over those in druxt.seo", async () => {
-  const { plugin } = await setUp(seo, { name: 'Tea' })
-  expect(plugin().options.seo.name).toBe('Tea')
-  expect(plugin().options.seo.siteUrl).toBe('https://a.test')
+  const { container } = await setUp(seo, { name: 'Tea' })
+  const { druxtSeo } = container.options.publicRuntimeConfig
+  expect(druxtSeo.name).toBe('Tea')
+  expect(druxtSeo.siteUrl).toBe('https://a.test')
 })
 
 test('gives the browser what a head needs, and no more', async () => {
   const content = [{ type: 'node--article', label: 'Blog' }]
   const { container, plugin } = await setUp({ ...seo, content })
-  const { src, options } = plugin()
-  expect(existsSync(src)).toBe(true)
-  expect(Object.keys(options.seo).sort()).toEqual([
+  expect(existsSync(plugin().src)).toBe(true)
+  // Nuxt reads this for each page, so a build that is used again with another
+  // address has the new one.
+  const { druxtSeo, own } = container.options.publicRuntimeConfig
+  expect(own).toBe(true)
+  expect(Object.keys(druxtSeo).sort()).toEqual([
     'card',
     'description',
     'name',

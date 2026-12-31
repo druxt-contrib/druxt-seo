@@ -54,6 +54,13 @@ head() {
 Use the wrapper of the view mode that a page shows, which is `default` unless
 the site chose another. A teaser that sets a head changes the page it's on.
 
+Where the text is HTML, `$druxtSeo.describe()` makes a description of it. It
+takes the markup out, and cuts it at a word before 160 characters:
+
+```js
+description: this.$druxtSeo.describe(body.summary || body.processed),
+```
+
 Pass each field that you want to keep. One that is left out has the site's
 value, and not the one from the component above.
 
@@ -75,6 +82,9 @@ this.$druxtSeo.head({
   ],
 })
 ```
+
+A page adds to the data that the layout has, such as an `Organization`. It
+replaces data of the same type.
 
 ## Pages of your own
 

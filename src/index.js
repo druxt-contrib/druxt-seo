@@ -14,14 +14,17 @@ function DruxtSeoModule(moduleOptions = {}) {
     ...moduleOptions,
   })
 
+  // What a head needs, for the browser as well. Nuxt reads it for each page,
+  // so a build that is used again has the address of today.
   const { siteUrl, name, title, description, card, twitter } = options
+  this.options.publicRuntimeConfig = {
+    ...this.options.publicRuntimeConfig,
+    druxtSeo: { siteUrl, name, title, description, card, twitter },
+  }
   this.addPlugin({
     src: join(__dirname, 'templates/plugin.js'),
     fileName: 'druxt-seo.js',
-    options: {
-      head: join(__dirname, 'lib/head.js'),
-      seo: { siteUrl, name, title, description, card, twitter },
-    },
+    options: { head: join(__dirname, 'lib/head.js') },
   })
 
   this.options.build.transpile = [

@@ -21,7 +21,7 @@ address in it as a visitor who isn't signed in:
 ## Share tags
 
 **The canonical link has the wrong address.** Links use `siteUrl` as it was
-when the site was built, so build again after a change.
+when the site was generated, so generate it again after a change.
 
 **A page has the site's description.** Drupal's title is all that the module
 knows of a page. Its wrapper can [say more](heads.md#a-page-that-says-more).
