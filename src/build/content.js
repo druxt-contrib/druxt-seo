@@ -1,4 +1,4 @@
-const { DruxtClient } = require('druxt')
+const { DruxtClient, getLanguages } = require('druxt')
 const { plainText } = require('../lib/text')
 
 /** Content that has no language belongs to every one. */
@@ -42,10 +42,22 @@ const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
     path: (path || {}).alias || (nid && `/node/${nid}`),
     type,
     label,
-    title: title || name,
+    title: title ?? name,
     description: describe(fields[0], html),
     html,
     lines: [],
+  }
+}
+
+/** A document with what the site says of it, in the forms the files need. */
+const withOwn = (document, own) => {
+  const given = Object.entries(own).filter(([, value]) => value != null)
+  const all = { ...document, ...Object.fromEntries(given) }
+  return {
+    ...all,
+    title: String(all.title ?? ''),
+    description: String(all.description),
+    lines: [].concat(all.lines),
   }
 }
 
@@ -59,6 +71,8 @@ const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
  * @param {string} [options.endpoint] - The path of its JSON:API.
  * @param {object} [options.prefixes] - Druxt's URL prefix for each language.
  * @param {string[]} [options.languages] - The languages to read.
+ * @param {object} [options.build] - The Nuxt instance, for which Druxt has
+ *   already read Drupal's languages.
  * @param {object[]} options.content - The site's `druxt.seo.content`.
  * @param {number} [options.timeout] - Milliseconds to wait for each answer.
  * @returns {Promise<object[]>} Documents, in the order of the options and then
@@ -69,14 +83,22 @@ const readContent = async ({
   endpoint,
   prefixes,
   languages = [],
+  build,
   content,
   timeout = 30000,
 }) => {
-  const druxt = new DruxtClient(baseUrl, {
-    ...(endpoint ? { endpoint } : {}),
-    ...(prefixes ? { prefixes } : {}),
-    axios: { timeout },
-  })
+  const settings = { ...(endpoint ? { endpoint } : {}), axios: { timeout } }
+  let druxt = new DruxtClient(baseUrl, settings)
+  if (languages.length) {
+    // Drupal's own prefixes, under the ones that the site sets.
+    const known = await getLanguages(druxt, { endpoint, build, prefixes })
+    druxt = new DruxtClient(baseUrl, {
+      ...settings,
+      prefixes: Object.fromEntries(
+        known.map(({ langcode, prefix }) => [langcode, prefix])
+      ),
+    })
+  }
 
   const read = async ({ type, sort, include }, langcode) => {
     const query = {
@@ -96,9 +118,22 @@ const readContent = async ({
     }
   }
 
+  /** The UUID of the node at the front page, where it is one. */
+  const readHome = async (prefix) => {
+    const url = `${prefix ? `/${prefix}` : ''}/router/translate-path?path=/`
+    try {
+      const { data } = await druxt.axios.get(url)
+      return (data.entity || {}).uuid
+    } catch {
+      // A site with no front page of its own.
+      return undefined
+    }
+  }
+
   const documents = []
   for (const langcode of languages.length ? languages : [undefined]) {
     const prefix = langcode && druxt.urlPrefix(langcode)
+    const home = await readHome(prefix)
     for (const entry of content) {
       for (const { data, included = [] } of await read(entry, langcode)) {
         for (const resource of data) {
@@ -108,14 +143,22 @@ const readContent = async ({
             !langcode || !own || own === langcode || NO_LANGUAGE.includes(own)
           if (status === false || !translated) continue
 
-          const document = {
+          const found = {
             ...documentOf(resource, entry),
             langcode: langcode || own,
+            // Druxt sends a visitor on from the front page's own path.
+            ...(home && resource.id === home ? { path: '/' } : {}),
           }
-          if (entry.document) {
-            const extra = entry.document(resource, included, document)
-            if (!extra) continue
-            Object.assign(document, extra)
+          const extra = entry.document
+            ? entry.document(resource, included, found)
+            : {}
+          if (!extra) continue
+          const document = withOwn(found, extra)
+          if (!document.title) {
+            console.warn(
+              `[@druxt-contrib/seo] ${entry.type} ${resource.id} has no title, so it is left out. A site can give it one with \`document\`.`
+            )
+            continue
           }
           if (!document.path) {
             console.warn(
@@ -123,7 +166,9 @@ const readContent = async ({
             )
             continue
           }
-          if (prefix) document.path = `/${prefix}${document.path}`
+          if (prefix) {
+            document.path = `/${prefix}${document.path}`.replace(/\/$/, '')
+          }
           documents.push(document)
         }
       }

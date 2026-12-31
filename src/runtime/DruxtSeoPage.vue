@@ -12,7 +12,8 @@ export default {
   extends: DruxtRouter,
 
   head() {
-    const { label, isHomePath } = this.route || {}
+    const { error, label, isHomePath } = this.route || {}
+    if (error) return this.$druxtSeo.head({ robots: 'noindex' })
     if (!isHomePath) return this.$druxtSeo.head({ title: label })
 
     // Drupal's path for the front page is not where visitors find it. Druxt

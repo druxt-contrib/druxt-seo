@@ -24,7 +24,9 @@ const headTags = (html, name) => {
 
 const isExcluded = (path, pattern) =>
   typeof pattern === 'string'
-    ? path === pattern || path.startsWith(`${pattern.replace(/\/$/, '')}/`)
+    ? path === pattern ||
+      // Every path is below the home page, which can be left out alone.
+      (pattern !== '/' && path.startsWith(`${pattern.replace(/\/$/, '')}/`))
     : pattern.test(path)
 
 /**
@@ -54,7 +56,12 @@ const isListed = ({ route, html, errors = [] }, { siteUrl, sitemap }) => {
     ({ rel = '' }) => rel.toLowerCase() === 'canonical'
   )
   const { href = '' } = canonical || {}
-  return href.replace(/&amp;/g, '&') === pageUrl(siteUrl, route)
+  const address = href.replace(/&amp;/g, '&')
+  // A site can spell its own canonical links in another way.
+  return (
+    address.startsWith(siteUrl) &&
+    pageUrl(siteUrl, address.slice(siteUrl.length)) === pageUrl(siteUrl, route)
+  )
 }
 
 /**

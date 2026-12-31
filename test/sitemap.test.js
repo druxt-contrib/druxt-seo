@@ -82,11 +82,11 @@ describe('a page is not in the sitemap', () => {
 })
 
 test('the sitemap has each address once, in order', () => {
-  expect(buildSitemap(options, ['/tea/', '/', '/a&b', '/tea']))
+  expect(buildSitemap(options, ['/tea/', '/', "/joe's&co", '/tea']))
     .toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://a.test/</loc></url>
-  <url><loc>https://a.test/a&amp;b</loc></url>
+  <url><loc>https://a.test/joe&apos;s%26co</loc></url>
   <url><loc>https://a.test/tea</loc></url>
 </urlset>
 `)
@@ -99,4 +99,11 @@ Disallow: /jsonapi/
 
 Sitemap: https://a.test/sitemap.xml
 `)
+})
+
+test('the home page can be left out without the rest', () => {
+  const only = { ...options, sitemap: { exclude: ['/'] } }
+  const at = (route) => page(route, canonical(`https://a.test${route}`))
+  expect(isListed(at('/'), only)).toBe(false)
+  expect(isListed(at('/tea'), only)).toBe(true)
 })

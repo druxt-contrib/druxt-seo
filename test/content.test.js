@@ -106,6 +106,27 @@ describe('a site in more than one language', () => {
     ])
   })
 
+  test("has Drupal's prefixes without being told", async () => {
+    await drupal.close()
+    // English has none, as when a second language is added to a new Drupal.
+    drupal = await startDrupal(
+      {
+        'node--article': [node(1, { langcode: 'en' })],
+        'es:node--article': [node(1, { langcode: 'es' })],
+      },
+      { languages: { en: '', es: 'es' } }
+    )
+    const documents = await read({
+      languages: ['en', 'es'],
+      content: [blog],
+      build: {},
+    })
+    expect(paths(documents)).toEqual([
+      ['en', '/post-1'],
+      ['es', '/es/post-1'],
+    ])
+  })
+
   test("has the site's own prefixes", async () => {
     const documents = await read({
       languages: ['en', 'es'],
@@ -213,6 +234,75 @@ test('a site adds to a document, or leaves it out', async () => {
     lines: ['Price: $5'],
   })
   expect(warnings).not.toHaveBeenCalled()
+})
+
+describe('a document that lacks something', () => {
+  const tea = { type: 'product--tea', label: 'Tea' }
+  const one = async (attributes, document) => {
+    const path = { alias: '/sencha' }
+    drupal = await startDrupal({
+      'product--tea': [
+        { type: 'product--tea', id: 'a1', attributes: { path, ...attributes } },
+      ],
+    })
+    return read({ content: [{ ...tea, ...(document ? { document } : {}) }] })
+  }
+
+  test('keeps what the module made where a site has no more to say', async () => {
+    const [document] = await one({ title: 'Sencha' }, () => ({
+      title: undefined,
+      description: null,
+      html: undefined,
+      lines: null,
+      path: undefined,
+    }))
+    expect(document).toMatchObject({
+      title: 'Sencha',
+      description: '',
+      html: '',
+      lines: [],
+      path: '/sencha',
+    })
+  })
+
+  test('has text for a number, and a list for one line', async () => {
+    const [document] = await one({ title: 1984 }, () => ({
+      description: 5,
+      lines: 'Hot',
+    }))
+    expect(document).toMatchObject({
+      title: '1984',
+      description: '5',
+      lines: ['Hot'],
+    })
+  })
+
+  test('is left out without a title, with a warning that names it', async () => {
+    expect(await one({ info: 'Sencha' })).toEqual([])
+    expect(warnings).toHaveBeenCalledTimes(1)
+    expect(warnings.mock.calls[0][0]).toMatch(/product--tea a1 has no title/)
+  })
+})
+
+describe('the node that is the front page', () => {
+  const home = { entity: { type: 'node', uuid: 'uuid-1' }, isHomePath: true }
+
+  test('has the address of the home page, in each language', async () => {
+    drupal = await startDrupal(
+      { 'node--article': [node(1, { path: { alias: '/home' } }), node(2)] },
+      { home }
+    )
+    const paths = async (options) =>
+      (await read({ content: [blog], ...options })).map(({ path }) => path)
+    expect(await paths()).toEqual(['/', '/post-2'])
+    expect(await paths({ languages: ['es'] })).toEqual(['/es', '/es/post-2'])
+  })
+
+  test('keeps a path of its own from the site', async () => {
+    drupal = await startDrupal({ 'node--article': [node(1)] }, { home })
+    const content = [{ ...blog, document: () => ({ path: '/start' }) }]
+    expect((await read({ content }))[0].path).toBe('/start')
+  })
 })
 
 describe('stops, and names the type, when Drupal', () => {

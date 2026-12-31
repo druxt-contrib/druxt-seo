@@ -41,8 +41,9 @@ link to its own address, and no `noindex`.
 
 ## llms.txt
 
-**An item is missing.** The build warns of each one that has no path. Give it
-an alias in Drupal, or a `path` in `document`.
+**An item is missing.** The build warns of each one that has no title or path.
+Give it one in Drupal, or in `document`. It also names the items whose page
+[isn't in the sitemap](#the-sitemap).
 
 **The order is wrong in a translated site.** Drupal sorts by the titles and
 dates of every translation together. Leave out `sort`, or sort by a field that

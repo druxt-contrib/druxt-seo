@@ -33,7 +33,12 @@ const headOf = (path, value, langcode, language) => {
     },
   })
   const head = vm.$options.head.call(vm)
-  return { title: head.title, canonical: head.link[0].href }
+  const robots = head.meta.find(({ name }) => name === 'robots')
+  return {
+    title: head.title,
+    canonical: head.link[0].href,
+    ...(robots ? { robots: robots.content } : {}),
+  }
 }
 
 test("a page has its route's title and its own address", () => {
@@ -70,6 +75,12 @@ test('a page that is still loading has a head', () => {
     title: 'Tea by post',
     canonical: 'https://a.test/tea',
   })
+})
+
+test('a page that Drupal does not have asks not to be in search', () => {
+  // Druxt shows its error here where the site turns the router's middleware off.
+  const route = { error: { statusCode: 404 } }
+  expect(headOf('/typo', route)).toMatchObject({ robots: 'noindex' })
 })
 
 test("keeps the router's name, which Druxt finds wrappers by", () => {

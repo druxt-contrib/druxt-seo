@@ -35,12 +35,16 @@ module.exports = (nuxt, site, options) => {
       endpoint,
       prefixes,
       languages,
+      build: nuxt,
       content,
     })
     const known = new Set(routes.map(({ route }) => pageUrl(siteUrl, route)))
     for (const { path } of documents) {
       const url = pageUrl(siteUrl, path)
-      if (!known.has(url)) routes.push({ route: path, payload: null })
+      // Encoded, since Nuxt decodes it.
+      if (!known.has(url)) {
+        routes.push({ route: pageUrl('', path), payload: null })
+      }
       known.add(url)
     }
   })
@@ -56,6 +60,18 @@ module.exports = (nuxt, site, options) => {
   })
 
   nuxt.hook('generate:done', async () => {
+    // Nothing is listed at an address that has no page.
+    const pages = new Set(listed.map((route) => pageUrl(siteUrl, route)))
+    const isPage = ({ path }) => pages.has(pageUrl(siteUrl, path))
+    const missing = documents.filter((document) => !isPage(document))
+    documents = documents.filter(isPage)
+    if (missing.length) {
+      console.warn(
+        `[@druxt-contrib/seo] Left out of llms.txt, since the sitemap doesn't list their pages: ${missing
+          .map(({ path }) => path)
+          .join(', ')}`
+      )
+    }
     const files = {
       'robots.txt': buildRobots(options),
       'sitemap.xml': buildSitemap(options, listed),

@@ -1,12 +1,15 @@
-/** One spelling of a path, from either an encoded or a plain one. */
-const encode = (path) => {
+/** One spelling of part of a path, from either an encoded or a plain one. */
+const encodePart = (part) => {
   try {
-    return encodeURI(decodeURI(path))
+    return encodeURIComponent(decodeURIComponent(part))
   } catch {
     // A bare `%`, so it was never encoded.
-    return encodeURI(path)
+    return encodeURIComponent(part)
   }
 }
+
+/** Drupal's own spelling, which has `&` and `+` encoded as well. */
+const encode = (path) => path.split('/').map(encodePart).join('/')
 
 /**
  * The address of a page on the site, one for each page: without a trailing

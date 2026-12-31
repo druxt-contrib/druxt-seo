@@ -1,5 +1,7 @@
 const { createServer } = require('http')
 
+const LANGUAGE = 'configurable_language--configurable_language'
+
 /**
  * A small Drupal: answers JSON:API from lists of resources.
  *
@@ -8,6 +10,8 @@ const { createServer } = require('http')
  * @param {object} [options] - Options.
  * @param {number} [options.limit] - Resources on a page of a list.
  * @param {object[]} [options.included] - What every list includes.
+ * @param {object} [options.languages] - Its URL prefix for each language.
+ * @param {object} [options.home] - What its router says of the front page.
  * @param {Function} [options.answer] - `(url, response)`; returns true for a
  *   request it has dealt with.
  * @returns {Promise<object>} Its `baseUrl`, the `requests` it had and
@@ -15,7 +19,7 @@ const { createServer } = require('http')
  */
 module.exports = async (
   resources,
-  { limit = 50, included, answer = () => false } = {}
+  { limit = 50, included, languages, home, answer = () => false } = {}
 ) => {
   const requests = []
   const server = createServer((request, response) => {
@@ -24,9 +28,20 @@ module.exports = async (
     if (answer(url, response)) return
 
     const send = (status, data) => {
-      response.writeHead(status, { 'Content-Type': 'application/vnd.api+json' })
+      const [, first] = url.pathname.split('/')
+      const own = Object.entries(languages || {}).find(
+        ([, prefix]) => prefix === (languages[first] ? first : '')
+      )
+      response.writeHead(status, {
+        'Content-Type': 'application/vnd.api+json',
+        ...(own ? { 'Content-Language': own[0] } : {}),
+      })
       response.end(JSON.stringify(data))
     }
+    if (url.pathname.endsWith('/router/translate-path')) {
+      return send(home ? 200 : 404, home || {})
+    }
+
     const [, prefix, type] =
       url.pathname.match(/^(?:\/(\w\w))?\/jsonapi(?:\/(.+))?$/) || []
     const types = Object.keys(resources).map((key) => key.split(':').pop())
@@ -36,7 +51,16 @@ module.exports = async (
       for (const name of types) {
         links[name] = { href: `${base}/${name.replace('--', '/')}` }
       }
+      if (languages) links[LANGUAGE] = { href: `${base}/languages` }
       return send(200, { data: [], links })
+    }
+
+    if (languages && type === 'languages') {
+      return send(200, {
+        data: Object.keys(languages).map((langcode) => ({
+          attributes: { drupal_internal__id: langcode },
+        })),
+      })
     }
 
     const name = type.replace('/', '--')

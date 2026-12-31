@@ -12,6 +12,7 @@ const {
 const { tmpdir } = require('os')
 const { join } = require('path')
 const SeoModule = require('../src')
+const { pageUrl } = require('../src/lib/urls')
 const startDrupal = require('./drupal')
 
 let dir
@@ -66,23 +67,24 @@ const setUp = (options = seo, druxt = {}) => {
     extendRoutes: () => {},
   })
   /** Writes these pages, as Nuxt does: known ones and those a module adds. */
-  return async (known, { excluded = [] } = {}) => {
+  return async (known, { excluded = [], failed = [], empty = [] } = {}) => {
     const routes = known.map((route) => ({ route, payload: null }))
     await hooks['generate:before']()
     await hooks['generate:extendRoutes'](routes)
-    for (const { route } of routes) {
-      const href = `https://a.test${encodeURI(route)}`
+    for (const route of routes.map((each) => decodeURI(each.route))) {
+      const link = `<link rel="canonical" href="${pageUrl('https://a.test', route)}">`
       const page = {
         route,
-        errors: [],
-        html: `<head><link rel="canonical" href="${href}"></head>`,
+        errors: failed.includes(route) ? [{ error: new Error('404') }] : [],
+        // Nuxt writes a page with no head for a redirect.
+        html: empty.includes(route) ? '' : `<head>${link}</head>`,
       }
       await hooks['generate:page'](page)
       if (excluded.includes(route)) continue
       await hooks['generate:routeCreated']({ route, errors: page.errors })
     }
     await hooks['generate:done']()
-    return routes.map(({ route }) => route)
+    return routes.map(({ route }) => decodeURI(route))
   }
 }
 const read = (name) => readFileSync(join(dir, 'dist', name), 'utf8')
@@ -112,6 +114,37 @@ test('writes the four files', async () => {
 test("leaves out of the sitemap a page that wasn't written", async () => {
   await setUp()(['/'], { excluded: ['/tea'] })
   expect(read('sitemap.xml')).not.toContain('https://a.test/tea<')
+})
+
+test.each([
+  ['failed', { failed: ['/tea'] }],
+  ["wasn't written", { excluded: ['/tea'] }],
+  ['is only a redirect', { empty: ['/tea'] }],
+])(
+  'leaves a page that %s out of the llms files, and says so',
+  async (_, pages) => {
+    await setUp()(['/'], pages)
+    for (const name of ['llms.txt', 'llms-full.txt']) {
+      expect(read(name)).not.toContain('https://a.test/tea')
+      expect(read(name)).toContain('https://a.test/t%C3%A9')
+    }
+    const [[warning], ...more] = log[0].mock.calls
+    expect(more).toEqual([])
+    expect(warning).toContain('/tea')
+    expect(warning).not.toContain('/t%C3%A9')
+  }
+)
+
+test("reads Drupal's prefixes for the site's languages", async () => {
+  await drupal.close()
+  drupal = await startDrupal(
+    { 'node--article': [] },
+    { languages: { en: '', es: 'es' } }
+  )
+  await setUp({ ...seo, languages: ['en', 'es'] })(['/'])
+  const lists = drupal.requests.map(({ url }) => url.pathname)
+  expect(lists).toContain('/jsonapi/node/article')
+  expect(lists).toContain('/es/jsonapi/node/article')
 })
 
 test('does without the llms files, and Drupal, for a site that lists nothing', async () => {

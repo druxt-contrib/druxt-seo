@@ -87,12 +87,17 @@ with it, and what the module made of it. It returns the fields to change, or
 | `html`        | The text, as HTML. It's written as Markdown, without pictures |
 | `path`        | The path of its page, without the prefix of a language        |
 
-An item with no path of its own is left out with a warning, unless it's a node:
-those have `/node/<id>`.
+An item with no title, or no path of its own, is left out with a warning. A node
+without an alias has `/node/<id>`, and the one at the front page has the address
+of the home page.
+
+Both files list the pages that are in the sitemap. The build names each item it
+leaves out because its page failed, redirects or isn't in the sitemap.
 
 ## Languages
 
-List the languages to read, by the codes Drupal has for them:
+List the languages to read, by the codes Drupal has for them. Druxt reads the
+prefix of each from Drupal:
 
 ```js
 seo: {
