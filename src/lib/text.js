@@ -38,12 +38,16 @@ const MARKS = {
   cedil: '\u0327',
 }
 
+/** An entry of a list, and not something that every object has. */
+const own = (list, key) =>
+  Object.prototype.hasOwnProperty.call(list, key) ? list[key] : undefined
+
 /** A named entity. A browser gets this too, so it has no list of them all. */
 const entity = (name) => {
   const [, letter, mark] = name.match(/^([a-z])([a-z]+)$/i) || []
-  return MARKS[mark]
+  return own(MARKS, mark)
     ? (letter + MARKS[mark]).normalize('NFC')
-    : NAMED[name.toLowerCase()]
+    : own(NAMED, name.toLowerCase())
 }
 
 /** One pass over the entities, so that text about markup is not read as markup. */

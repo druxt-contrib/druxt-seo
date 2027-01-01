@@ -84,6 +84,7 @@ describe('Markdown from a site', () => {
     expect(md('# One\n\n## Two\n\n##### Five\n\n#hash')).toBe(
       '### One\n\n#### Two\n\n###### Five\n\n#hash'
     )
+    expect(md('  # Tea\n\n    # code')).toBe('  ### Tea\n\n    # code')
   })
 
   test('keeps code as it was typed', () => {

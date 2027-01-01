@@ -11,6 +11,8 @@ test.each([
   ['<a title="a > b" data-x=\'>\'>Tea</a>', 'Tea'],
   ['Caf&eacute; &ndash; CAF&Eacute;&hellip;', 'Café – CAFÉ…'],
   ['&amp;eacute; &nothing;', '&eacute; &nothing;'],
+  // What every object has is no entity, with a letter before it or without.
+  [`&x${'constructor'};&constructor;`, `&x${'constructor'};&constructor;`],
   [undefined, ''],
 ])('the text of %s', (html, text) => {
   expect(plainText(html)).toBe(text)

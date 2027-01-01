@@ -123,8 +123,8 @@ const createFiles = ({
   const drawing = new Map()
 
   const drawCard = async (card) => {
-    const { document, ...known } = await factsFor(card.path)
-    const held = { picture: await draw({ ...card, document }), ...known }
+    const { document, facts } = await factsFor(card.path)
+    const held = { picture: await draw({ ...card, document }), facts }
     if (!keep) return held
     drawn.set(card.address, held)
     if (drawn.size > keep) drawn.delete(drawn.keys().next().value)
@@ -134,12 +134,10 @@ const createFiles = ({
   /** A card from before, while its page's document says the same. */
   const heldCard = async (address, path) => {
     const held = drawn.get(address)
-    if (!held || (held.isKnown && !held.facts)) return held
+    if (!held) return undefined
     const { facts, isKnown } = await factsFor(path)
     // Without an answer from Drupal, the one there is will do.
-    if (facts && facts !== held.facts) return undefined
-    held.isKnown = held.isKnown || isKnown
-    return held
+    return !isKnown || facts === held.facts ? held : undefined
   }
 
   const sendCard = async (address, request, response, next) => {
@@ -163,17 +161,13 @@ const createFiles = ({
       card = await drawing.get(address)
       if (!card) return next()
     }
-    const { picture, facts, isKnown } = card.held
+    const { picture } = card.held
     if (drawn.delete(card.address)) drawn.set(card.address, card.held)
-    // The address of a card changes when its page does. A document can change
-    // without the page, so a card that had one is good for as long as a file.
-    const lasting =
-      card.address === address && isKnown && !facts
-        ? 'public, max-age=31536000, immutable'
-        : brief
+    // A document can change without the address of the card, so nobody keeps
+    // one for longer than a file.
     send(request, response, picture, {
       'Content-Type': 'image/png',
-      'Cache-Control': keep ? lasting : 'no-store',
+      'Cache-Control': keep ? brief : 'no-store',
     })
   }
 

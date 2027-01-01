@@ -148,8 +148,10 @@ const siteMarkdown = (text, { siteUrl, headingOffset }) => {
       if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(line)) isList = true
       else if (canIndent && /^\S/.test(line)) isList = false
       canIndent = false
-      return fullLinks(line, siteUrl).replace(/^#{1,6}(?=\s)/, (marks) =>
-        '#'.repeat(Math.min(marks.length + headingOffset, 6))
+      return fullLinks(line, siteUrl).replace(
+        /^( {0,3})(#{1,6})(?=\s)/,
+        (all, indent, marks) =>
+          indent + '#'.repeat(Math.min(marks.length + headingOffset, 6))
       )
     })
   return [...lines, ...(open ? [open] : [])].join('\n')

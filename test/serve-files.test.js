@@ -241,10 +241,27 @@ describe('a share card', () => {
     })
   })
 
-  test('is kept for good where its address says all that is on it', async () => {
+  test('is asked for again, as its page can get a document later', async () => {
     const { get } = await startCards({ read: async () => ({ documents: [] }) })
     const { headers } = await get(path)
-    expect(headers['cache-control']).toContain('immutable')
+    expect(headers['cache-control']).toBe('public, max-age=300')
+  })
+
+  test('is drawn again when its page gets or loses a document', async () => {
+    let documents = []
+    const { get, draw } = await startCards({
+      read: async () => ({ documents }),
+    })
+    await get(path)
+    documents = [document]
+    later(301)
+    await get(path)
+    expect(draw.mock.calls[1][0].document.title).toBe('Tea')
+    documents = []
+    later(602)
+    await get(path)
+    expect(draw).toHaveBeenCalledTimes(3)
+    expect(draw.mock.calls[2][0].document).toBeUndefined()
   })
 
   test('is drawn again when its document has changed', async () => {
@@ -277,7 +294,7 @@ describe('a share card', () => {
     expect(draw.mock.calls[1][0].document.title).toBe('Tea')
   })
 
-  test('drawn while Drupal is away is kept for good once it says no more', async () => {
+  test('drawn while Drupal is away is kept if its page has no document', async () => {
     const read = jest
       .fn()
       .mockRejectedValueOnce(new Error('away'))
@@ -285,8 +302,7 @@ describe('a share card', () => {
     const { get, draw } = await startCards({ read })
     await get(path)
     later(301)
-    const { headers } = await get(path)
-    expect(headers['cache-control']).toContain('immutable')
+    await get(path)
     expect(draw).toHaveBeenCalledTimes(1)
   })
 
