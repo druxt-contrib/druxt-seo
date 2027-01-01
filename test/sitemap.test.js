@@ -156,6 +156,17 @@ describe('the pages of a running site', () => {
   test('are without what it leaves out', () => {
     expect(list(site, { exclude: ['/es', /^\/t/] })).toEqual(['/en'])
   })
+
+  test('are without a home page that its document leaves out', () => {
+    const documents = [{ path: '/es', sitemap: false }]
+    expect(list({ ...site, documents })).toEqual(['/en'])
+  })
+
+  test('are left out by an address in either spelling', () => {
+    const documents = [{ path: '/t%C3%A9' }, { path: '/café/a' }]
+    const exclude = ['/té', '/caf%C3%A9']
+    expect(list({ homes: [], documents }, { exclude })).toEqual([])
+  })
 })
 
 test('a pattern with a memory leaves out every page it fits', () => {
@@ -180,4 +191,14 @@ test('reads a head as Nuxt minifies it', () => {
     description: 'File > Save',
     label: 'Té',
   })
+})
+
+test('reads only the tags that count, as a browser does', () => {
+  const head =
+    '<!-- <meta name="robots" content="noindex"> -->' +
+    '<script>"<meta name=robots content=noindex>"</script>' +
+    canonical('https&#58;//a.test/tea')
+  expect(isListed(page('/tea', head), options)).toBe(true)
+  const hidden = `${canonical('https://a.test/tea')}<meta name="robots" content="&#110;one">`
+  expect(isListed(page('/tea', hidden), options)).toBe(false)
 })

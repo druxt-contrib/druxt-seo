@@ -106,32 +106,52 @@ const createFiles = ({
     response.end(request.method === 'HEAD' ? undefined : body)
   }
 
+  /** What the site says of a page, which its card can show. */
+  const factsFor = async (path) => {
+    const { documents } = await load().catch(() => ({ documents: [] }))
+    const document = documentOf(documents, path)
+    return {
+      document,
+      facts: document && JSON.stringify({ ...document, html: undefined }),
+    }
+  }
+
   // Cards by address, the one that was used last at the end.
   const drawn = new Map()
   const drawing = new Map()
 
   const drawCard = async (card) => {
-    const { documents } = await load().catch(() => ({ documents: [] }))
-    const document = documentOf(documents, card.path)
-    const picture = await draw({ ...card, document })
-    if (!keep) return picture
-    drawn.set(card.address, picture)
+    const { document, facts } = await factsFor(card.path)
+    const held = { picture: await draw({ ...card, document }), facts }
+    if (!keep) return held
+    drawn.set(card.address, held)
     if (drawn.size > keep) drawn.delete(drawn.keys().next().value)
-    return picture
+    return held
+  }
+
+  /** A card from before, while its page's document says the same. */
+  const heldCard = async (address, path) => {
+    const held = drawn.get(address)
+    if (!held || !held.facts) return held
+    const { facts } = await factsFor(path)
+    // Without an answer from Drupal, the one there is will do.
+    return !facts || facts === held.facts ? held : undefined
   }
 
   const sendCard = async (address, request, response, next) => {
     const [pathname] = address.split('?')
-    let card = { address, picture: drawn.get(address) }
-    if (!card.picture) {
+    let card = { address, held: await heldCard(address, cardPage(pathname)) }
+    if (!card.held) {
       // Requests for a new card come together, and share the work.
       if (!drawing.has(address)) {
         const work = render(cardPage(pathname))
           .then((html) => cardOf(html, options))
           .then(async (found) => {
             if (!found || found.address.split('?')[0] !== pathname) return
-            const picture = drawn.get(found.address) || (await drawCard(found))
-            return { address: found.address, picture }
+            const held =
+              (await heldCard(found.address, found.path)) ||
+              (await drawCard(found))
+            return { address: found.address, held }
           })
           .finally(() => drawing.delete(address))
         drawing.set(address, work)
@@ -139,11 +159,15 @@ const createFiles = ({
       card = await drawing.get(address)
       if (!card) return next()
     }
-    if (drawn.delete(card.address)) drawn.set(card.address, card.picture)
-    // The address of a card changes when the card does.
+    const { picture, facts } = card.held
+    if (drawn.delete(card.address)) drawn.set(card.address, card.held)
+    // The address of a card changes when its page does. A document can change
+    // without the page, so a card that had one is good for as long as a file.
     const lasting =
-      card.address === address ? 'public, max-age=31536000, immutable' : brief
-    send(request, response, card.picture, {
+      card.address === address && !facts
+        ? 'public, max-age=31536000, immutable'
+        : brief
+    send(request, response, picture, {
       'Content-Type': 'image/png',
       'Cache-Control': keep ? lasting : 'no-store',
     })

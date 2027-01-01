@@ -1,4 +1,4 @@
-const { decode, sectionOf } = require('../lib/text')
+const { sectionOf } = require('../lib/text')
 const { shareTitleOf } = require('../lib/head')
 const { cardPage, pageUrl } = require('../lib/urls')
 const { headTags } = require('./sitemap')
@@ -25,11 +25,8 @@ const titleOf = (options, shareTitle) => {
 const cardOf = (html, options) => {
   const { siteUrl, sections } = options
   const tags = headTags(html || '', 'meta')
-  const read = (name) => {
-    const { content = '' } =
-      tags.find(({ property }) => property === name) || {}
-    return decode(content)
-  }
+  const read = (name) =>
+    (tags.find(({ property }) => property === name) || {}).content || ''
   const image = read('og:image')
   if (!image.startsWith(`${siteUrl}/`)) return undefined
   const address = image.slice(siteUrl.length)

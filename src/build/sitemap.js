@@ -1,3 +1,4 @@
+const { createDocument } = require('@mixmark-io/domino')
 const { isHidden } = require('../lib/head')
 const { pageUrl } = require('../lib/urls')
 
@@ -12,28 +13,23 @@ const escapeXml = (text) =>
 /** The attributes of each tag of a name in a page's head. */
 const headTags = (html, name) => {
   const [head] = html.split(/<\/head>/i)
-  // Each tag whole, since a value can have a `>` or a tag of its own in it.
-  const tags = head.match(/<[a-z](?:"[^"]*"|'[^']*'|[^>"'])*>/gi) || []
-  const own = new RegExp(`^<${name}\\b`, 'i')
-  return tags
-    .filter((tag) => own.test(tag))
-    .map((tag) => {
-      const attributes = {}
-      const pattern = /([\w:-]+)=(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g
-      for (const [, key, double, single, bare] of tag.matchAll(pattern)) {
-        attributes[key.toLowerCase()] = double || single || bare || ''
-      }
-      return attributes
-    })
+  return Array.from(createDocument(head).getElementsByTagName(name)).map(
+    ({ attributes }) =>
+      Object.fromEntries(
+        Array.from(attributes).map(({ name: key, value }) => [key, value])
+      )
+  )
 }
 
-const isExcluded = (path, pattern) =>
-  typeof pattern === 'string'
-    ? path === pattern ||
-      // Every path is below the home page, which can be left out alone.
-      (pattern !== '/' && path.startsWith(`${pattern.replace(/\/$/, '')}/`))
-    : // `test` starts where it last stopped, for a pattern with a `g`.
-      path.search(pattern) !== -1
+const isExcluded = (path, pattern) => {
+  // `test` starts where it last stopped, for a pattern with a `g`.
+  if (typeof pattern !== 'string') return path.search(pattern) !== -1
+  // In one spelling, since a path can be encoded or not.
+  const own = pageUrl('', path)
+  const left = pageUrl('', pattern)
+  // Every path is below the home page, which can be left out alone.
+  return own === left || (left !== '/' && own.startsWith(`${left}/`))
+}
 
 /** Whether the site's options leave a page's `path` in the files. */
 const isOpen =
@@ -65,11 +61,10 @@ const isListed = ({ route, html, errors = [] }, options) => {
     ({ rel = '' }) => rel.toLowerCase() === 'canonical'
   )
   const { href = '' } = canonical || {}
-  const address = href.replace(/&amp;/g, '&')
   // A site can spell its own canonical links in another way.
   return (
-    address.startsWith(siteUrl) &&
-    pageUrl(siteUrl, address.slice(siteUrl.length)) === pageUrl(siteUrl, route)
+    href.startsWith(siteUrl) &&
+    pageUrl(siteUrl, href.slice(siteUrl.length)) === pageUrl(siteUrl, route)
   )
 }
 
@@ -83,12 +78,20 @@ const isListed = ({ route, html, errors = [] }, options) => {
  * @param {object[]} site.documents - Its content.
  * @returns {object[]} Pages, each with a `path` and maybe `changed`.
  */
-const listPages = (options, { homes, documents }) =>
-  [
-    ...homes.map((path) => ({ path })),
-    ...documents.filter((document) => document.sitemap !== false),
+const listPages = (options, { homes, documents }) => {
+  // A home page can have a document too, which says whether to list it.
+  const hidden = new Set(
+    documents
+      .filter(({ sitemap }) => sitemap === false)
+      .map(({ path }) => pageUrl('', path))
+  )
+  return [
+    ...[...homes.map((path) => ({ path })), ...documents].filter(
+      ({ path }) => !hidden.has(pageUrl('', path))
+    ),
     ...options.sitemap.paths.map((path) => ({ path })),
   ].filter(isOpen(options))
+}
 
 /** The day of a date, in UTC. A wrong one is worse than none. */
 const lastmod = (changed) => {

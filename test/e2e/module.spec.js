@@ -101,6 +101,26 @@ test.describe('the example application', () => {
       expect(picture.readUInt32BE(16)).toBe(1200)
       expect(picture.readUInt32BE(20)).toBe(630)
     }
+
+    // The example's wrapper fills the card of a post with the accent color,
+    // where the module's own design has the background.
+    const [home, post] = await page.evaluate(
+      (sources) =>
+        Promise.all(
+          sources.map(async (source) => {
+            const picture = new Image()
+            picture.src = source
+            await picture.decode()
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 1
+            const context = canvas.getContext('2d')
+            context.drawImage(picture, -1150, -315)
+            return [...context.getImageData(0, 0, 1, 1).data].join()
+          })
+        ),
+      addresses.map((address) => address.replace(/^https?:\/\/[^/]+/, ''))
+    )
+    expect(post).not.toBe(home)
   })
 
   test('keeps the page that cards are drawn from to itself', async ({

@@ -19,3 +19,5 @@ drush -y recipe:apply /var/www/html/web/core/recipes/page_content_type
 drush -y cache:rebuild
 drush -y pm:enable druxt
 drush role:perm:add anonymous 'access druxt resources'
+# The same posts as .devtools/provision, which the browser tests need.
+drush php:eval 'require DRUPAL_ROOT . "/../.devtools/helpers.php"; TemplateDevTools\create_posts();'

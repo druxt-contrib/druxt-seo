@@ -22,13 +22,60 @@ const styleOf = (text) => {
 const partsOf = ({ childNodes }) =>
   Array.from(childNodes).filter(({ nodeType, localName, data }) =>
     nodeType === TEXT
-      ? data.trim()
+      ? data
       : nodeType === ELEMENT && !UNSEEN.includes(localName)
   )
 
+/** Whether an element says of itself that it is laid out as a `kind`. */
+const isLaidOut = (node, kind) =>
+  new RegExp(`^(${kind})$`).test(
+    styleOf(node.getAttribute('style')).display || ''
+  ) ||
+  new RegExp(`(^|\\s)(${kind})(\\s|$)`).test(node.getAttribute('class') || '')
+
+/**
+ * Leaves the spaces of a block that a browser shows: one between words, and
+ * none at either end of a line.
+ */
+const collapse = (node, line = { space: true }) => {
+  const end = (each) => {
+    if (each.last) each.last.data = each.last.data.replace(/ $/, '')
+    Object.assign(each, { space: true, last: undefined })
+  }
+  const isFlex = isLaidOut(node, 'flex')
+  for (const part of partsOf(node)) {
+    if (part.nodeType === TEXT) {
+      if (isFlex) end(line)
+      const text = part.data.replace(/[ \t\r\n\f]+/g, ' ')
+      part.data = line.space ? text.replace(/^ /, '') : text
+      if (part.data) {
+        Object.assign(line, { space: part.data.endsWith(' '), last: part })
+      }
+    } else if (
+      isFlex ||
+      BLOCKS.test(part.localName) ||
+      isLaidOut(part, 'block|flex')
+    ) {
+      end(line)
+      const own = { space: true }
+      collapse(part, own)
+      end(own)
+    } else {
+      // A picture is a word of its own.
+      if (!part.firstChild)
+        Object.assign(line, { space: false, last: undefined })
+      collapse(part, line)
+    }
+  }
+  if (isFlex) end(line)
+}
+
+/** Text as Satori takes it, which drops a space at either end. */
 const childrenOf = (node) =>
   partsOf(node).map((part) =>
-    part.nodeType === TEXT ? part.data.replace(/\s+/g, ' ') : elementOf(part)
+    part.nodeType === TEXT
+      ? part.data.replace(/^ | $/g, '\u00a0')
+      : elementOf(part)
   )
 
 const elementOf = (node) => {
@@ -62,7 +109,7 @@ const elementOf = (node) => {
         ? {
             children:
               children.length === 1 && typeof only === 'string'
-                ? only.trim()
+                ? only
                 : children,
           }
         : {}),
@@ -84,6 +131,11 @@ const isPlain = (node) =>
  */
 const cardElements = (html) => {
   let node = createDocument(html).getElementById('druxt-seo-card')
+  if (node) {
+    const line = { space: true }
+    collapse(node, line)
+    if (line.last) line.last.data = line.last.data.replace(/ $/, '')
+  }
   while (node && isPlain(node)) {
     const [part, ...more] = partsOf(node)
     if (!part) return undefined

@@ -273,6 +273,13 @@ describe('a picture', () => {
     }
   })
 
+  test('without words of its own takes away those of the layout', () => {
+    for (const name of ['og:image:alt', 'twitter:image:alt']) {
+      expect(entry(head('/a.png'), name).skip).toBe(true)
+      expect(entry(head({ url: '/a.png', alt: 'A' }), name).skip).toBe(false)
+    }
+  })
+
   test('that is not there leaves the card of the site, or nothing', () => {
     for (const none of [undefined, '', {}, { url: undefined }]) {
       expect(meta(head(none), 'og:image')).toBe('https://a.test/og/site.png')

@@ -228,7 +228,7 @@ describe('a share card', () => {
     expect(first).toMatchObject({ status: 200, body: 'png' })
     expect(first.headers).toMatchObject({
       'content-type': 'image/png',
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': 'public, max-age=300',
     })
     await get(path)
     expect(render).toHaveBeenCalledTimes(1)
@@ -239,6 +239,27 @@ describe('a share card', () => {
       path: '/tea',
       document: { label: 'Blog' },
     })
+  })
+
+  test('is kept for good where its address says all that is on it', async () => {
+    const { get } = await startCards({ read: async () => ({ documents: [] }) })
+    const { headers } = await get(path)
+    expect(headers['cache-control']).toContain('immutable')
+  })
+
+  test('is drawn again when its document has changed', async () => {
+    let lines = ['$4']
+    const read = async () => ({ documents: [{ ...document, lines }] })
+    const { get, draw } = await startCards({ read })
+    await get(path)
+    lines = ['$5']
+    later(301)
+    await get(path)
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(draw.mock.calls[1][0].document.lines).toEqual(['$5'])
+    later(602)
+    await get(path)
+    expect(draw).toHaveBeenCalledTimes(2)
   })
 
   test('at an old address is the one of today, for a short time', async () => {

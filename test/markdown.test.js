@@ -95,6 +95,19 @@ describe('Markdown from a site', () => {
     expect(md('Use `[a](/tea)` here')).toBe('Use `[a](/tea)` here')
   })
 
+  test('keeps code that is marked by its indent', () => {
+    const code = '    # x\n    [a](/tea)\n\n    [b](/b)'
+    expect(md(code)).toBe(code)
+    expect(md(`\n\n${code}\n`)).toBe(code)
+    expect(md(`Text\n\n\t[a](/tea)`)).toBe('Text\n\n\t[a](/tea)')
+  })
+
+  test('has full addresses in lists and wrapped lines, which are indented too', () => {
+    const full = '[a](https://a.test/shop/tea)'
+    expect(md('- One\n\n    [a](/tea)')).toBe(`- One\n\n    ${full}`)
+    expect(md('Text\n    [a](/tea)')).toBe(`Text\n    ${full}`)
+  })
+
   test('closes code that was left open, which would take in the next page', () => {
     expect(md('Text\n\n````js\nlet a')).toBe('Text\n\n````js\nlet a\n````')
   })

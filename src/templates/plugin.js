@@ -1,4 +1,4 @@
-import { createSeo } from '<%= options.head %>'
+import { createSeo } from <%= options.head %>
 
 export default (context, inject) => {
   const options = context.$config.druxtSeo

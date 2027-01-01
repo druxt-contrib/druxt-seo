@@ -1,11 +1,57 @@
-const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const NAMED = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  ndash: '–',
+  mdash: '—',
+  hellip: '…',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  laquo: '«',
+  raquo: '»',
+  bull: '•',
+  middot: '·',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  deg: '°',
+  times: '×',
+  frac12: '½',
+  euro: '€',
+  pound: '£',
+  szlig: 'ß',
+}
+
+/** The marks on a letter, such as the one in `&eacute;`. */
+const MARKS = {
+  grave: '\u0300',
+  acute: '\u0301',
+  circ: '\u0302',
+  tilde: '\u0303',
+  uml: '\u0308',
+  ring: '\u030a',
+  cedil: '\u0327',
+}
+
+/** A named entity. A browser gets this too, so it has no list of them all. */
+const entity = (name) => {
+  const [, letter, mark] = name.match(/^([a-z])([a-z]+)$/i) || []
+  return MARKS[mark]
+    ? (letter + MARKS[mark]).normalize('NFC')
+    : NAMED[name.toLowerCase()]
+}
 
 /** One pass over the entities, so that text about markup is not read as markup. */
 const decode = (text) =>
   text.replace(
-    /&(?:#x([\da-f]+)|#(\d+)|([a-z]+));/gi,
+    /&(?:#x([\da-f]+)|#(\d+)|([a-z]+\d*));/gi,
     (all, hex, dec, name) => {
-      if (name) return NAMED[name.toLowerCase()] || all
+      if (name) return entity(name) || all
       const code = hex ? parseInt(hex, 16) : Number(dec)
       return code <= 0x10ffff ? String.fromCodePoint(code) : all
     }
@@ -22,7 +68,9 @@ const plainText = (html) =>
     String(html || '')
       .replace(/<!--[\s\S]*?-->/g, ' ')
       .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
+      // A value between quotes can have a `>` in it.
+      .replace(/<(?:"[^"]*"|'[^']*'|[^<>"'])+>/g, ' ')
+      .replace(/<[^<>]+>/g, ' ')
   )
     .replace(/\s+/g, ' ')
     .trim()
@@ -82,7 +130,6 @@ const sectionOf = (sections, path) => {
 }
 
 module.exports = {
-  decode,
   plainText,
   sectionOf,
   shortDescription,

@@ -104,21 +104,21 @@ const buildHead = (options, page) => {
       property('og:description', description),
       property('og:url', url),
       property('og:image', shareImage),
-      // The size of the picture, where it is known. `skip` takes away the
-      // entries of a component above this one as well.
+      // What is known of the picture. `skip` takes away the entries of a
+      // component above this one as well.
       ...(picture
         ? [
             { ...property('og:image:width', `${width}`), skip: !hasSize },
             { ...property('og:image:height', `${height}`), skip: !hasSize },
+            { ...property('og:image:alt', `${alt}`), skip: !alt },
+            { ...named('twitter:image:alt', `${alt}`), skip: !alt },
           ]
         : []),
-      property('og:image:alt', alt),
       named('twitter:card', shareImage ? 'summary_large_image' : 'summary'),
       named('twitter:site', twitter),
       named('twitter:title', shareTitle),
       named('twitter:description', description),
       named('twitter:image', shareImage),
-      named('twitter:image:alt', alt),
     ].filter(({ content }) => content),
     link: [{ hid: 'canonical', rel: 'canonical', href: url }],
     script,

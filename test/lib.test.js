@@ -1,5 +1,5 @@
 const { plainText, shortDescription } = require('../src/lib/text')
-const { absoluteUrl, pageUrl } = require('../src/lib/urls')
+const { absoluteUrl, cardPage, cardUrl, pageUrl } = require('../src/lib/urls')
 
 test.each([
   ['<p>Salt &amp; pepper</p><p>Oil</p>', 'Salt & pepper Oil'],
@@ -8,6 +8,9 @@ test.each([
   ['caf&#233; &#x2019;s&nbsp;tea', 'café ’s tea'],
   ['<style>p { color: red }</style><p>Tea</p><script>x()</script>', 'Tea'],
   ['Tea<!-- a > b -->time', 'Tea time'],
+  ['<a title="a > b" data-x=\'>\'>Tea</a>', 'Tea'],
+  ['Caf&eacute; &ndash; CAF&Eacute;&hellip;', 'Café – CAFÉ…'],
+  ['&amp;eacute; &nothing;', '&eacute; &nothing;'],
   [undefined, ''],
 ])('the text of %s', (html, text) => {
   expect(plainText(html)).toBe(text)
@@ -51,4 +54,21 @@ test.each([
   ['//b.test/x.jpg', 'https://b.test/x.jpg'],
 ])('a file at %s', (url, absolute) => {
   expect(absoluteUrl('https://a.test', url)).toBe(absolute)
+})
+
+test('an address of many slashes takes no longer than its length', () => {
+  const slashes = '/'.repeat(1e5)
+  const start = Date.now()
+  expect(pageUrl('https://a.test', `/tea${slashes}`)).toBe('https://a.test/tea')
+  expect(pageUrl('https://a.test', slashes)).toBe('https://a.test/')
+  pageUrl('https://a.test', `${slashes}tea`)
+  expect(Date.now() - start).toBeLessThan(1000)
+})
+
+test('each page has a card of its own, and a card its page', () => {
+  const paths = ['/', '/index', '/index-page', '/index/index', '/tea', '/en']
+  const cards = paths.map((path) => cardUrl('', path, []).split('?')[0])
+  expect(new Set(cards).size).toBe(paths.length)
+  expect(cards.map(cardPage)).toEqual(paths)
+  expect(cards[0]).toBe('/og/index.png')
 })

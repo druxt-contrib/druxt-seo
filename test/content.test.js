@@ -321,6 +321,17 @@ describe('stops, and names the type, when Drupal', () => {
     await expect(read({ content: [blog] })).rejects.toThrow('node--article')
   })
 
+  test('fails to say which node is the front page', async () => {
+    const answer = (url, response) => {
+      if (!url.pathname.endsWith('translate-path')) return false
+      response.writeHead(503)
+      response.end()
+      return true
+    }
+    drupal = await startDrupal({ 'node--article': [node(1)] }, { answer })
+    await expect(read({ content: [blog] })).rejects.toThrow('home page')
+  })
+
   test('does not answer', async () => {
     drupal = await startDrupal({ 'node--article': [] }, { answer: isList })
     await expect(read({ content: [blog], timeout: 200 })).rejects.toThrow(

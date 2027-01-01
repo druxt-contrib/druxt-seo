@@ -481,3 +481,27 @@ if (!function_exists('TemplateDevTools\quit') && !class_exists('PHPUnit\\Framewo
 
 }
 // @codeCoverageIgnoreEnd
+
+/**
+ * Creates the posts, for a Drupal that has started.
+ *
+ * Each one is a case for the end-to-end tests: a post on the front page, one
+ * that nothing links to, and one that no visitor may see.
+ */
+function create_posts(): void {
+  $posts = [
+    ['Green tea', '/green-tea', TRUE, TRUE],
+    ['Quiet tea', '/quiet-tea', TRUE, FALSE],
+    ['Secret tea', '/secret-tea', FALSE, FALSE],
+  ];
+  foreach ($posts as [$title, $alias, $published, $promoted]) {
+    \Drupal\node\Entity\Node::create([
+      'type' => 'article',
+      'title' => $title,
+      'path' => ['alias' => $alias],
+      'body' => ['summary' => "$title in a line.", 'value' => "<p>All about $title.</p><h2>How</h2><p>See <a href='/green-tea'>green tea</a>.</p>", 'format' => 'basic_html'],
+      'status' => $published,
+      'promote' => $promoted,
+    ])->save();
+  }
+}

@@ -137,6 +137,10 @@ test('is not drawn without what it needs from Drupal', async () => {
   await expect(
     show({ route: teaRoute, wrappers, resource: away })
   ).rejects.toThrow('Away')
+  const gone = { error: { statusCode: 404, message: 'Gone' } }
+  await expect(
+    show({ route: teaRoute, wrappers, resource: gone })
+  ).rejects.toThrow('Gone')
   const failed = { $fetchState: { error: { message: 'Broken' } } }
   expect(() => DruxtSeoCard.render.call(failed)).toThrow('Broken')
 })

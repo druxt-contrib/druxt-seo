@@ -1,3 +1,5 @@
+const { trimSlashes } = require('./lib/urls')
+
 const fail = (option, problem) => {
   throw new Error(`[@druxt-contrib/seo] ${option} ${problem}`)
 }
@@ -15,7 +17,7 @@ const queryText = (query = '') =>
  * @returns {object} Every option, with a value.
  */
 const resolveOptions = (seo = {}) => {
-  const siteUrl = String(seo.siteUrl || '').replace(/\/+$/, '')
+  const siteUrl = trimSlashes(String(seo.siteUrl || ''))
   if (!/^https?:\/\/[^/]/i.test(siteUrl)) {
     fail(
       'druxt.seo.siteUrl',

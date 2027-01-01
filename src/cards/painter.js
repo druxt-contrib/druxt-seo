@@ -90,8 +90,10 @@ const createPainter = (
       child.channel.ref()
       const id = ++count
       const timer = setTimeout(() => {
+        // The process of this card alone: another may have taken its place.
+        if (child === job.child) child = undefined
+        job.child.kill('SIGKILL')
         job.end(new Error(`It took more than ${timeout / 1000} seconds.`))
-        close()
       }, timeout)
       const job = {
         page,

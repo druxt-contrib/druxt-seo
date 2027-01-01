@@ -48,7 +48,7 @@ head() {
   const { title, body } = this.entity.attributes
   return this.$druxtSeo.head({
     title,
-    description: (body || {}).summary,
+    description: this.$druxtSeo.describe((body || {}).summary),
     image: this.picture,
     type: 'article',
   })

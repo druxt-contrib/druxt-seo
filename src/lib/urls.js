@@ -12,6 +12,19 @@ const encodePart = (part) => {
 const encode = (path) => path.split('/').map(encodePart).join('/')
 
 /**
+ * An address without the slashes at its end. A pattern such as `/\/+$/` looks
+ * again from each slash, which is slow for an address of many.
+ *
+ * @param {string} url - The address or path.
+ * @returns {string} The address.
+ */
+const trimSlashes = (url) => {
+  let end = url.length
+  while (url[end - 1] === '/') end--
+  return url.slice(0, end)
+}
+
+/**
  * The address of a page on the site, one for each page: without a trailing
  * slash, except for the home page.
  *
@@ -20,7 +33,7 @@ const encode = (path) => path.split('/').map(encodePart).join('/')
  * @returns {string} The page's full address.
  */
 const pageUrl = (siteUrl, path) =>
-  siteUrl + (encode(String(path || '')).replace(/\/+$/, '') || '/')
+  siteUrl + (trimSlashes(encode(String(path || ''))) || '/')
 
 /**
  * The full address of a file. One that names a host keeps it.
@@ -74,7 +87,10 @@ const CARDS = '/og'
 const cardUrl = (siteUrl, path, facts) => {
   const page = pageUrl('', path)
   const mark = fingerprint(facts.join('\n'))
-  return `${siteUrl}${CARDS}${page === '/' ? '/index' : page}.png?v=${mark}`
+  // The home page has `index`, so a page of that name has something after it.
+  const name =
+    page === '/' ? '/index' : page.replace(/^\/index(-page)*$/, '$&-page')
+  return `${siteUrl}${CARDS}${name}.png?v=${mark}`
 }
 
 /**
@@ -85,7 +101,8 @@ const cardUrl = (siteUrl, path, facts) => {
  */
 const cardPage = (pathname) => {
   const [, page] = pathname.match(/^\/og(\/.+)\.png$/) || []
-  return page === '/index' ? '/' : page
+  if (!page || page === '/index') return page && '/'
+  return page.replace(/^(\/index(?:-page)*)-page$/, '$1')
 }
 
 module.exports = {
@@ -95,4 +112,5 @@ module.exports = {
   fingerprint,
   linkUrl,
   pageUrl,
+  trimSlashes,
 }

@@ -90,7 +90,8 @@ export default {
         prefix: this.lang,
         query: params,
       })
-      check(answer)
+      // The page has an entity, so a wrapper that is drawn without it is wrong.
+      if (answer.error) throw new Error(answer.error.message)
       this.entity = answer.data
       this.included = answer.included || []
     },

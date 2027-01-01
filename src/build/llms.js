@@ -37,7 +37,9 @@ const day = (date) => {
 const grouped = (items, key) => {
   const groups = new Map()
   for (const each of items) {
-    groups.set(key(each), [...(groups.get(key(each)) || []), each])
+    const name = key(each)
+    if (!groups.has(name)) groups.set(name, [])
+    groups.get(name).push(each)
   }
   return groups
 }

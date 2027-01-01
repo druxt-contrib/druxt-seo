@@ -119,8 +119,13 @@ const fullLinks = (line, siteUrl) =>
  */
 const siteMarkdown = (text, { siteUrl, headingOffset }) => {
   let open = ''
+  // An indent makes code after an empty line, except in a list.
+  let isList = false
+  let canIndent = true
   const lines = text
-    .trim()
+    // Empty lines, and not the indent of the first one with text.
+    .replace(/^(?:[^\S\n]*\n)+/, '')
+    .trimEnd()
     .split(/\r?\n/)
     .map((line) => {
       const [, fence, rest] = line.match(/^\s*(`{3,}|~{3,})(.*)$/) || []
@@ -134,6 +139,15 @@ const siteMarkdown = (text, { siteUrl, headingOffset }) => {
         open = fence
         return line
       }
+      const isIndented = /^(?: {4}| {0,3}\t)/.test(line)
+      if (!line.trim()) {
+        canIndent = true
+        return line
+      }
+      if (isIndented && canIndent && !isList) return line
+      if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(line)) isList = true
+      else if (canIndent && /^\S/.test(line)) isList = false
+      canIndent = false
       return fullLinks(line, siteUrl).replace(/^#{1,6}(?=\s)/, (marks) =>
         '#'.repeat(Math.min(marks.length + headingOffset, 6))
       )

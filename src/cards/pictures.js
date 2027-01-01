@@ -1,6 +1,8 @@
 const { readFile } = require('fs').promises
 const { join, relative } = require('path')
 
+const { trimSlashes } = require('../lib/urls')
+
 const LIMIT = 10 * 1024 * 1024
 
 /** What Satori can draw, by how a file of each kind starts. */
@@ -16,13 +18,21 @@ const typeOf = (data) => {
 /** What is at an address, which can send on to another. */
 const download = (url, timeout, redirects = 3) =>
   new Promise((resolve, reject) => {
-    const { get } = require(url.startsWith('https:') ? 'https' : 'http')
+    const { get } = require(/^https:/i.test(url) ? 'https' : 'http')
     const request = get(url, { timeout }, (response) => {
       const { statusCode, headers } = response
       if (statusCode >= 300 && headers.location && redirects) {
         response.resume()
-        const next = new URL(headers.location, url).href
-        return resolve(download(next, timeout, redirects - 1))
+        // An error in a promise rejects it. Here, it would end the process.
+        return resolve(
+          Promise.resolve().then(() =>
+            download(
+              new URL(headers.location, url).href,
+              timeout,
+              redirects - 1
+            )
+          )
+        )
       }
       const chunks = []
       let length = 0
@@ -31,6 +41,9 @@ const download = (url, timeout, redirects = 3) =>
         length += chunk.length
         if (length > LIMIT) request.destroy(new Error('It is over 10 MB'))
       })
+      // A connection that is lost half way has no `end`.
+      response.on('aborted', () => reject(new Error('It was aborted')))
+      response.on('error', reject)
       response.on('end', () =>
         statusCode === 200
           ? resolve(Buffer.concat(chunks))
@@ -62,7 +75,7 @@ const read = async (src, { folders, baseUrl, timeout = 10000 }) => {
   if (!/^\/(?!\/)/.test(src)) throw new Error('It has no address')
   if (!baseUrl) throw new Error('There is no such file')
   // A server has Drupal's files under its own address.
-  return download(baseUrl.replace(/\/+$/, '') + src, timeout)
+  return download(trimSlashes(baseUrl) + src, timeout)
 }
 
 /**

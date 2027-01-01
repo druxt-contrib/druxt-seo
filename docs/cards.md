@@ -131,6 +131,9 @@ the page's head the same facts:
 this.$druxtSeo.head({ title, card: [price] })
 ```
 
+A card that can show a `document` is kept for `maxAge` and not for good, and a
+server draws it again when the document changes.
+
 Change `version` in the settings when another file that a wrapper uses has
 changed.
 

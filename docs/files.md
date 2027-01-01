@@ -100,7 +100,9 @@ The same fields work in [`documents`](#pages-from-somewhere-else), which has a f
 more.
 
 Both files list the pages that are in the sitemap. The build names each item it
-leaves out because its page failed, redirects or isn't in the sitemap.
+leaves out because its page failed, redirects or isn't in the sitemap. One
+exception is a document with `sitemap: false`, which stays in both files. Give it
+`llms: false` as well to leave it out of them.
 
 ## Pages from somewhere else
 

@@ -46,7 +46,7 @@ test('lays out elements that say nothing of it', () => {
   const [, p, block] = props.children
   expect(p.props.style).toEqual({ display: 'flex', flexWrap: 'wrap' })
   expect(p.props.children).toEqual([
-    'Hot ',
+    'Hot\u00a0',
     el('b', { style: {}, children: 'now' }),
   ])
   expect(block.props.style).toEqual({ display: 'block' })
@@ -100,6 +100,27 @@ test('lays out a block with parts, which Satori has no word for', () => {
   expect(props.children[1].props.style.display).toBe('flex')
 })
 
+test('keeps the spaces between words, which Satori drops at an edge', () => {
+  const words = (html) => {
+    const text = (part) =>
+      typeof part === 'string'
+        ? part
+        : []
+            .concat(part.props.children || [])
+            .map(text)
+            .join('')
+    return text(of(html)).replace(/\u00a0/g, '_')
+  }
+  expect(words('<p><b>A</b> <i>B</i></p>')).toBe('A_B')
+  expect(words('<p><b>A</b>\n<i> B </i> C <b>D</b> </p>')).toBe('A_B_C_D')
+  expect(words('<p><b>A</b><i> B</i></p>')).toBe('A_B')
+  // None at the edges of a block, or between blocks.
+  expect(words('<div> <p> A </p> <p>B</p> </div>')).toBe('AB')
+  expect(words('<div style="display:flex"> <b>A</b> <b> B</b> </div>')).toBe(
+    'AB'
+  )
+})
+
 test('has text that is in no element of its own', () => {
   expect(of('Tea').props.children).toBe('Tea')
 })
@@ -128,6 +149,13 @@ beforeAll(async () => {
     }
     if (url === '/loop.gif') {
       return response.writeHead(302, { Location: url }).end()
+    }
+    if (url === '/astray.gif') {
+      return response.writeHead(302, { Location: 'http://[' }).end()
+    }
+    if (url === '/cut.gif') {
+      response.writeHead(200, { 'Content-Length': 99 })
+      return response.write('GIF89a', () => response.destroy())
     }
     const [status, body] = files[url] || [404, 'No']
     response.writeHead(status).end(body)
@@ -183,6 +211,8 @@ test.each([
   ['/loop.gif', '302'],
   ['/large.png', '10 MB'],
   ['/slow.png', 'too long'],
+  ['/astray.gif', 'URL'],
+  ['/cut.gif', 'aborted'],
   ['/..%2Fsecret.png', '404'],
   ['/%zz.png', 'URI'],
   ['file:///etc/hosts', 'no address'],
@@ -192,6 +222,11 @@ test.each([
   const { lost, src } = await load(path)
   expect(src).toBeUndefined()
   expect(lost).toEqual([expect.stringContaining(reason)])
+})
+
+test('fetches from an address in capitals', async () => {
+  const { lost } = await load('HTTPS://127.0.0.1:1/a.png')
+  expect(lost.join()).toContain('ECONNREFUSED')
 })
 
 test('has no other place to look for a site without Drupal', async () => {

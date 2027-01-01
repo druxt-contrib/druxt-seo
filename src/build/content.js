@@ -161,9 +161,12 @@ const readDrupal = async ({
     const url = `${prefix ? `/${prefix}` : ''}/router/translate-path?path=/`
     try {
       return ((await client.get(druxt, url)).entity || {}).uuid
-    } catch {
-      // A site with no front page of its own.
-      return undefined
+    } catch ({ message, response }) {
+      // A site with no front page of its own, or none for a visitor.
+      if (response && response.status < 500) return undefined
+      throw new Error(
+        `[@druxt-contrib/seo] Could not read the home page. ${message}`
+      )
     }
   }
 

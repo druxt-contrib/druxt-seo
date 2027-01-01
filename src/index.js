@@ -60,7 +60,11 @@ function DruxtSeoModule(moduleOptions = {}) {
       language: languages[0],
     },
   }
-  const plugin = { head: join(__dirname, 'lib/head.js'), design: '' }
+  const plugin = {
+    // A path of Windows has backslashes, which a string in code escapes.
+    head: JSON.stringify(join(__dirname, 'lib/head.js')),
+    design: '',
+  }
   this.addPlugin({
     src: join(__dirname, 'templates/plugin.js'),
     fileName: 'druxt-seo.js',

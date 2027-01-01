@@ -152,7 +152,10 @@ describe('drawing', () => {
     const lost = draw(page())
     process
       ._getActiveHandles()
-      .find(({ spawnargs }) => `${spawnargs}`.includes('worker.js'))
+      .find(
+        ({ spawnargs, killed }) =>
+          !killed && `${spawnargs}`.includes('worker.js')
+      )
       .kill('SIGKILL')
     await expect(lost).rejects.toThrow('ended')
     const both = await Promise.all([draw(page()), draw(page())])
