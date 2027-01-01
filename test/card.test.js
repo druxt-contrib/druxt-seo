@@ -67,8 +67,12 @@ test('has a card of its own, in the colors of the site', async () => {
   for (const text of ['Tea', 'Hot.', 'Blog', 'Shop', 'a.test']) {
     expect(wrapper.text()).toContain(text)
   }
-  expect(wrapper.html()).toContain('rgb(204, 0, 0)')
-  expect(wrapper.html()).toContain('font-size: 84px')
+  // The label is the background's color on the accent.
+  const label = wrapper.findAll('div').filter((div) => div.text() === 'Blog')
+  expect(label.at(label.length - 1).attributes('style')).toMatch(
+    /color: rgb\(255, 255, 255\).*background-color: rgb\(204, 0, 0\)|background-color: rgb\(204, 0, 0\).*color: rgb\(255, 255, 255\)/
+  )
+  expect(wrapper.html()).toContain('font-size: 132px')
   // Drupal isn't asked for an entity that nothing shows.
   expect(dispatch).toHaveBeenCalledTimes(1)
 })
@@ -79,10 +83,11 @@ test('makes room for a long title, and leaves out what is empty', async () => {
       page: { path: '/', title: 'x'.repeat(length) },
     })
     expect(wrapper.html()).not.toContain('undefined')
-    return wrapper.html().match(/font-size: (52|68|84)px/)[1]
+    return wrapper.html().match(/font-size: (60|76|104|132)px/)[1]
   }
-  expect(await sizeOf(200)).toBe('52')
-  expect(await sizeOf(40)).toBe('68')
+  expect(await sizeOf(200)).toBe('60')
+  expect(await sizeOf(40)).toBe('76')
+  expect(await sizeOf(20)).toBe('104')
 })
 
 test('has the logo', async () => {

@@ -262,6 +262,34 @@ describe('a share card', () => {
     expect(draw).toHaveBeenCalledTimes(2)
   })
 
+  test('drawn while Drupal is away is drawn again once it is back', async () => {
+    const read = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('away'))
+      .mockResolvedValue({ documents: [document] })
+    const { get, draw } = await startCards({ read })
+    const { status, headers } = await get(path)
+    expect(status).toBe(200)
+    expect(headers['cache-control']).toBe('public, max-age=300')
+    later(301)
+    await get(path)
+    expect(draw).toHaveBeenCalledTimes(2)
+    expect(draw.mock.calls[1][0].document.title).toBe('Tea')
+  })
+
+  test('drawn while Drupal is away is kept for good once it says no more', async () => {
+    const read = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('away'))
+      .mockResolvedValue({ documents: [] })
+    const { get, draw } = await startCards({ read })
+    await get(path)
+    later(301)
+    const { headers } = await get(path)
+    expect(headers['cache-control']).toContain('immutable')
+    expect(draw).toHaveBeenCalledTimes(1)
+  })
+
   test('at an old address is the one of today, for a short time', async () => {
     const { get, draw } = await startCards()
     for (const old of ['/og/tea.png?v=old', '/og/tea.png']) {

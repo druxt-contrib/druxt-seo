@@ -4,8 +4,9 @@ import DruxtModule from 'druxt/dist/components/DruxtModule.vue'
 
 /** The size of a title by its length, since nothing here can measure text. */
 const titleSize = ({ length }) => {
-  if (length <= 28) return '84px'
-  return length <= 56 ? '68px' : '52px'
+  if (length <= 14) return '132px'
+  if (length <= 28) return '104px'
+  return length <= 56 ? '76px' : '60px'
 }
 
 /** An error in an answer, such as from Drupal being away. */
@@ -114,76 +115,76 @@ export default {
           { style: { display: 'block', lineClamp: `${count}`, ...style } },
           [text]
         )
+      const box = (style, children) => h('div', { style }, children)
+      const ends = { display: 'flex', justifyContent: 'space-between' }
       return {
         default: () =>
-          h(
-            'div',
+          box(
             {
-              style: {
-                display: 'flex',
-                flexDirection: 'column',
-                width: '1200px',
-                height: '630px',
-                backgroundColor: colors.background,
-                borderTop: `16px solid ${colors.accent}`,
-                color: colors.text,
-                padding: '64px 80px 56px',
-              },
+              display: 'flex',
+              width: '1200px',
+              height: '630px',
+              backgroundColor: colors.background,
+              color: colors.text,
             },
             [
-              h(
-                'div',
+              box(
                 {
-                  style: {
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flexGrow: '1',
-                    justifyContent: 'center',
-                  },
+                  ...ends,
+                  flexDirection: 'column',
+                  width: '1160px',
+                  padding: '64px 64px 52px 72px',
                 },
                 [
-                  page.label &&
-                    line(page.label, 1, {
-                      color: colors.accent,
-                      fontSize: '32px',
+                  // Empty without a label, and still keeps the others down.
+                  box({ display: 'flex', minHeight: '60px' }, [
+                    page.label &&
+                      line(page.label, 1, {
+                        backgroundColor: colors.accent,
+                        color: colors.background,
+                        fontSize: '30px',
+                        fontWeight: '700',
+                        lineHeight: '1',
+                        padding: '14px 22px 16px',
+                      }),
+                  ]),
+                  box({ display: 'flex', flexDirection: 'column' }, [
+                    line(page.title, 3, {
+                      fontSize: titleSize(page.title),
                       fontWeight: '700',
-                      marginBottom: '20px',
+                      letterSpacing: '-0.025em',
+                      lineHeight: '1.05',
+                      wordBreak: 'break-word',
                     }),
-                  line(page.title, 3, {
-                    fontSize: titleSize(page.title),
-                    fontWeight: '700',
-                    letterSpacing: '-0.02em',
-                    lineHeight: '1.1',
-                    wordBreak: 'break-word',
-                  }),
-                  page.description &&
-                    line(page.description, 2, {
-                      fontSize: '34px',
-                      lineHeight: '1.4',
-                      marginTop: '28px',
-                      opacity: '0.75',
-                    }),
+                    page.description &&
+                      line(page.description, 2, {
+                        fontSize: '34px',
+                        lineHeight: '1.35',
+                        marginTop: '22px',
+                        opacity: '0.75',
+                      }),
+                  ]),
+                  box(
+                    {
+                      display: 'flex',
+                      alignItems: 'center',
+                      borderTop: `3px solid ${colors.text}`,
+                      fontSize: '30px',
+                      paddingTop: '22px',
+                    },
+                    [
+                      logo &&
+                        h('img', {
+                          attrs: { src: logo },
+                          style: { height: '48px', marginRight: '20px' },
+                        }),
+                      line(site.name, 1, { fontWeight: '700', flexGrow: '1' }),
+                      line(site.host, 1, { opacity: '0.75' }),
+                    ]
+                  ),
                 ]
               ),
-              h(
-                'div',
-                {
-                  style: {
-                    display: 'flex',
-                    alignItems: 'center',
-                    fontSize: '30px',
-                  },
-                },
-                [
-                  logo &&
-                    h('img', {
-                      attrs: { src: logo },
-                      style: { height: '56px', marginRight: '24px' },
-                    }),
-                  line(site.name, 1, { fontWeight: '700', flexGrow: '1' }),
-                  line(site.host, 1, { opacity: '0.75' }),
-                ]
-              ),
+              box({ backgroundColor: colors.accent, width: '40px' }),
             ]
           ),
       }

@@ -102,6 +102,14 @@ describe('Markdown from a site', () => {
     expect(md(`Text\n\n\t[a](/tea)`)).toBe('Text\n\n\t[a](/tea)')
   })
 
+  test('opens no fence in code that is marked by its indent', () => {
+    const full = '[a](https://a.test/shop/tea)'
+    const code = '    ```js'
+    expect(md(`${code}\n\n[a](/tea)`)).toBe(`${code}\n\n${full}`)
+    const inList = '- One\n\n    ```\n    [a](/tea)\n    ```'
+    expect(md(inList)).toBe(inList)
+  })
+
   test('has full addresses in lists and wrapped lines, which are indented too', () => {
     const full = '[a](https://a.test/shop/tea)'
     expect(md('- One\n\n    [a](/tea)')).toBe(`- One\n\n    ${full}`)

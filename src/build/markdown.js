@@ -134,17 +134,17 @@ const siteMarkdown = (text, { siteUrl, headingOffset }) => {
         if (closes) open = ''
         return line
       }
+      const isIndented = /^(?: {4}| {0,3}\t)/.test(line)
+      if (isIndented && line.trim() && canIndent && !isList) return line
       // A line such as ```x``` is code on one line, and opens nothing.
       if (fence && !(fence[0] === '`' && rest.includes('`'))) {
         open = fence
         return line
       }
-      const isIndented = /^(?: {4}| {0,3}\t)/.test(line)
       if (!line.trim()) {
         canIndent = true
         return line
       }
-      if (isIndented && canIndent && !isList) return line
       if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(line)) isList = true
       else if (canIndent && /^\S/.test(line)) isList = false
       canIndent = false
