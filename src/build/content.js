@@ -1,3 +1,4 @@
+const { readMetatag } = require('../lib/head')
 const { plainText } = require('../lib/text')
 
 /** Content that has no language belongs to every one. */
@@ -33,6 +34,7 @@ const describe = (field, html) => {
 /** A resource as a document, from the fields that every type has. */
 const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
   const { title, name, path, changed, drupal_internal__nid: nid } = attributes
+  const { description, robots } = readMetatag(attributes.metatag).page
   const fields = text
     .map((field) => attributes[field])
     .filter((field) => valuesOf(field).length)
@@ -42,10 +44,11 @@ const documentOf = ({ type, attributes }, { label, text = ['body'] }) => {
     type,
     label,
     title: title ?? name,
-    description: describe(fields[0], html),
+    description: description || describe(fields[0], html),
     html,
     lines: [],
     ...(changed ? { changed } : {}),
+    ...(robots ? { robots } : {}),
   }
 }
 

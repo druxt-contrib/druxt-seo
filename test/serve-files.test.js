@@ -177,6 +177,15 @@ test('leaves what the sitemap excludes out of the llms files', async () => {
   }
 })
 
+test('leaves what asks to stay out of search out of them too', async () => {
+  const hidden = { ...document, robots: 'noindex' }
+  const read = async () => ({ homes: ['/'], documents: [hidden] })
+  const { get } = await start({}, { read })
+  for (const name of ['/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
+    expect((await get(name)).body).not.toContain('https://a.test/tea')
+  }
+})
+
 test('says why a file could not be made', async () => {
   const broken = { ...document, title: undefined }
   const read = async () => ({ homes: ['/'], documents: [broken] })

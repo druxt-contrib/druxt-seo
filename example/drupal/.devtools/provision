@@ -101,6 +101,11 @@ drush('pm:enable druxt');
 drush('role:perm:add anonymous %s', 'access druxt resources');
 PASS('druxt enabled; anonymous can access Druxt resources.');
 
+// The module reads what Metatag says of a page, where Drupal has it.
+TASK('Enabling the metatag modules.');
+drush('pm:enable metatag metatag_open_graph metatag_hreflang');
+PASS('Metatag enabled.');
+
 TASK('Creating the posts.');
 drush('php:eval %s', 'require DRUPAL_ROOT . "/../.devtools/helpers.php"; TemplateDevTools\\create_posts();');
 PASS('Posts created.');

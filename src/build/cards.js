@@ -3,13 +3,21 @@ const { shareTitleOf } = require('../lib/head')
 const { cardPage, pageUrl } = require('../lib/urls')
 const { headTags } = require('./sitemap')
 
+/** What can stand between a title and the name of a site. */
+const SEPARATORS = ['|', '-', '–', '—', '·', '•', ':', '»']
+
 /** A page's title without what its share title adds. */
 const titleOf = (options, shareTitle) => {
   // A mark that no site has in its name, to see what goes around a title.
   const [before, after] = shareTitleOf(options, {}, '\0').split('\0')
-  return shareTitle.startsWith(before) && shareTitle.endsWith(after)
-    ? shareTitle.slice(before.length, shareTitle.length - after.length)
-    : shareTitle
+  if (shareTitle.startsWith(before) && shareTitle.endsWith(after)) {
+    return shareTitle.slice(before.length, shareTitle.length - after.length)
+  }
+  // Drupal's Metatag puts the name of the site after the title as well.
+  const end = SEPARATORS.map((mark) => ` ${mark} ${options.name}`).find(
+    (text) => shareTitle.endsWith(text)
+  )
+  return end ? shareTitle.slice(0, -end.length) : shareTitle
 }
 
 /**

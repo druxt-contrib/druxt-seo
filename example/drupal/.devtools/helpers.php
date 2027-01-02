@@ -486,15 +486,37 @@ if (!function_exists('TemplateDevTools\quit') && !class_exists('PHPUnit\\Framewo
  * Creates the posts, for a Drupal that has started.
  *
  * Each one is a case for the end-to-end tests: a post on the front page, one
- * that nothing links to, and one that no visitor may see.
+ * that nothing links to, one that no visitor may see, one with words of its own
+ * in Metatag, and one that Metatag keeps out of search.
  */
 function create_posts(): void {
+  \Drupal\field\Entity\FieldStorageConfig::create([
+    'field_name' => 'field_meta_tags',
+    'entity_type' => 'node',
+    'type' => 'metatag',
+  ])->save();
+  \Drupal\field\Entity\FieldConfig::create([
+    'field_name' => 'field_meta_tags',
+    'entity_type' => 'node',
+    'bundle' => 'article',
+    'label' => 'Meta tags',
+  ])->save();
+
   $posts = [
     ['Green tea', '/green-tea', TRUE, TRUE],
     ['Quiet tea', '/quiet-tea', TRUE, FALSE],
     ['Secret tea', '/secret-tea', FALSE, FALSE],
+    ['Tagged tea', '/tagged-tea', TRUE, FALSE, [
+      'title' => 'The editor\'s tea',
+      'description' => 'What the editor says.',
+      'og_title' => 'Tea to share',
+      'canonical_url' => '[node:url]',
+      'keywords' => 'tea, cups',
+    ]],
+    ['Shy tea', '/shy-tea', TRUE, FALSE, ['robots' => 'noindex']],
   ];
-  foreach ($posts as [$title, $alias, $published, $promoted]) {
+  foreach ($posts as $post) {
+    [$title, $alias, $published, $promoted] = $post;
     \Drupal\node\Entity\Node::create([
       'type' => 'article',
       'title' => $title,
@@ -502,6 +524,7 @@ function create_posts(): void {
       'body' => ['summary' => "$title in a line.", 'value' => "<p>All about $title.</p><h2>How</h2><p>See <a href='/green-tea'>green tea</a>.</p>", 'format' => 'basic_html'],
       'status' => $published,
       'promote' => $promoted,
+      'field_meta_tags' => metatag_data_encode($post[4] ?? []),
     ])->save();
   }
 }

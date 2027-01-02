@@ -17,9 +17,12 @@ export default {
   head() {
     const { title, created, body } = this.entity.attributes
     return this.$druxtSeo.head({
-      title,
-      description: this.$druxtSeo.describe((body || {}).summary),
       type: 'article',
+      // For a post that has nothing of its own in Drupal's Metatag.
+      fallback: {
+        title,
+        description: this.$druxtSeo.describe((body || {}).summary),
+      },
       graphs: [
         {
           '@context': 'https://schema.org',

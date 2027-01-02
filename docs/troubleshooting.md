@@ -24,8 +24,13 @@ address in it as a visitor who isn't signed in:
 **The canonical link has the wrong address.** Links use `siteUrl` as it was
 when the site was generated, so generate it again after a change.
 
-**A page has the site's description.** Drupal's title is all that the module
-knows of a page. Its wrapper can [say more](heads.md#a-page-that-says-more).
+**A page has the site's description.** Without
+[Metatag](heads.md#drupals-metatag), Drupal's title is all that the module knows
+of a page. Its wrapper can [say more](heads.md#a-page-that-says-more).
+
+**What an editor typed in Metatag doesn't show.** The page's component comes
+first. Move its `title` and `description` into
+[`fallback`](heads.md#drupals-metatag).
 
 **A page has the title of something else.** Another component on it sets a
 head too. Move that to the wrapper of the view mode that has a page of its own.

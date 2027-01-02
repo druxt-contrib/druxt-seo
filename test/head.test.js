@@ -329,3 +329,354 @@ describe('a card that is drawn', () => {
     expect(address({ robots: 'noindex' })).toBe('https://a.test/og/site.png')
   })
 })
+
+describe("Drupal's Metatag", () => {
+  const { askForMetatag } = require('../src/lib/head')
+  const DRUPAL = 'https://drupal.test'
+  const named = (name, content) => ({
+    tag: 'meta',
+    attributes: { name, content },
+  })
+  const property = (name, content) => ({
+    tag: 'meta',
+    attributes: { property: name, content },
+  })
+  const link = (rel, href, more) => ({
+    tag: 'link',
+    attributes: { rel, href, ...more },
+  })
+  const defaults = [
+    named('title', 'Tea | Drupal'),
+    named('description', 'From the editor.'),
+    link('canonical', `${DRUPAL}/tea`),
+  ]
+
+  /** What `$druxtSeo.head(page)` gives for a page that has these tags. */
+  const headWith = (
+    metatag,
+    page,
+    { path = '/tea', at = path, langcode, baseUrl = DRUPAL, ...own } = {}
+  ) => {
+    const route = {
+      path: at.split(/[?#]/)[0],
+      fullPath: at,
+      meta: { langcode },
+    }
+    const resolved = {
+      canonical: `${DRUPAL}${path}`,
+      isHomePath: path === '/',
+      props: { type: 'node--article', uuid: 'a', langcode },
+    }
+    const copy = { data: { attributes: { metatag } } }
+    const state = {
+      druxtRouter: { routes: { [path]: resolved } },
+      druxt: { resources: { 'node--article': { a: { [langcode]: copy } } } },
+    }
+    return createSeo(
+      { ...options, ...own },
+      {
+        app: { router: { app: { $route: route } } },
+        $druxt: { options: { baseUrl } },
+        store: { state },
+      }
+    ).head(page)
+  }
+
+  test('comes before what the module works out', () => {
+    const head = headWith(defaults, { fallback: { title: 'Tea' } })
+    expect(head.title).toBe('Tea | Drupal')
+    // It has the site's name already, so a layout adds nothing to it.
+    expect(head.titleTemplate).toBe('%s')
+    expect(meta(head, 'og:title')).toBe('Tea | Drupal')
+    for (const name of ['', 'og:', 'twitter:']) {
+      expect(meta(head, `${name}description`)).toBe('From the editor.')
+    }
+  })
+
+  test("comes after what the page's own component says", () => {
+    const tags = [
+      ...defaults,
+      property('og:title', 'Shared'),
+      property('og:description', 'Shared too.'),
+      property('og:image', `${DRUPAL}/files/a.png`),
+    ]
+    const head = headWith(tags, {
+      title: 'Mine',
+      description: 'My own.',
+      image: '/mine.png',
+    })
+    expect(head.title).toBe('Mine')
+    expect(head.titleTemplate).toBeUndefined()
+    expect(meta(head, 'og:title')).toBe('Mine · Shop')
+    expect(meta(head, 'og:description')).toBe('My own.')
+    expect(meta(head, 'og:image')).toBe('https://a.test/mine.png')
+  })
+
+  test('leaves what it has nothing for to the page, then the site', () => {
+    const fallback = { title: 'Tea', description: 'Summary.' }
+    const head = headWith([link('canonical', `${DRUPAL}/tea`)], { fallback })
+    expect(head.title).toBe('Tea')
+    expect(meta(head, 'og:title')).toBe('Tea · Shop')
+    expect(meta(head, 'description')).toBe('Summary.')
+    expect(meta(headWith([]), 'description')).toBe('All the tea.')
+    const shared = { fallback: { title: 'Tea', shareTitle: 'Hot tea' } }
+    expect(meta(headWith([], shared), 'og:title')).toBe('Hot tea')
+  })
+
+  test('changes nothing for a page or a site without it', () => {
+    const page = { title: 'Tea', description: 'Hot.' }
+    const plain = buildHead(options, { path: '/tea', ...page })
+    expect(headWith(undefined, page)).toEqual(plain)
+    expect(headWith([], page)).toEqual(plain)
+    expect(
+      createSeo(options, {
+        app: { router: { app: { $route: { path: '/tea' } } } },
+        store: { state: {} },
+      }).head(page)
+    ).toEqual(plain)
+  })
+
+  test('can say each share tag by itself', () => {
+    const head = headWith([
+      ...defaults,
+      property('og:title', 'For Facebook'),
+      property('og:description', 'Shared.'),
+      property('og:type', 'article'),
+      property('og:site_name', 'The Shop'),
+      named('twitter:title', 'For X'),
+      named('twitter:card', 'summary'),
+    ])
+    expect(head.title).toBe('Tea | Drupal')
+    expect(meta(head, 'og:title')).toBe('For Facebook')
+    expect(meta(head, 'twitter:title')).toBe('For X')
+    expect(meta(head, 'description')).toBe('From the editor.')
+    expect(meta(head, 'og:description')).toBe('Shared.')
+    expect(meta(head, 'twitter:description')).toBe('Shared.')
+    expect(meta(head, 'og:type')).toBe('article')
+    expect(meta(head, 'og:site_name')).toBe('The Shop')
+    expect(meta(head, 'twitter:card')).toBe('summary')
+    const names = head.meta.map(({ hid }) => hid)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  test("has its picture, which stays at Drupal's address", () => {
+    const head = headWith([
+      property('og:image', '/files/tea.jpg'),
+      property('og:image:width', '800'),
+      property('og:image:height', '600'),
+      property('og:image:alt', 'A cup'),
+    ])
+    expect(meta(head, 'og:image')).toBe(`${DRUPAL}/files/tea.jpg`)
+    expect(meta(head, 'twitter:image')).toBe(`${DRUPAL}/files/tea.jpg`)
+    expect(meta(head, 'og:image:width')).toBe('800')
+    expect(meta(head, 'twitter:image:alt')).toBe('A cup')
+  })
+
+  test("has the site's addresses in place of Drupal's", () => {
+    const head = headWith(
+      [
+        ...defaults,
+        property('og:url', `${DRUPAL}/tea`),
+        link('alternate', `${DRUPAL}/es/t%C3%A9`, { hreflang: 'es' }),
+        link('alternate', `${DRUPAL}/`, { hreflang: 'x-default' }),
+      ],
+      undefined,
+      // The server can read Drupal at an address of its own.
+      { baseUrl: 'https://inside.test' }
+    )
+    expect(head.link).toEqual([
+      { hid: 'canonical', rel: 'canonical', href: 'https://a.test/tea' },
+      {
+        hid: 'alternate-es',
+        rel: 'alternate',
+        href: 'https://a.test/es/t%C3%A9',
+        hreflang: 'es',
+      },
+      {
+        hid: 'alternate-x-default',
+        rel: 'alternate',
+        href: 'https://a.test/',
+        hreflang: 'x-default',
+      },
+    ])
+    expect(meta(head, 'og:url')).toBe('https://a.test/tea')
+    expect(JSON.stringify(head)).not.toMatch(/drupal\.test|inside/)
+  })
+
+  test.each(['/te?utm=x', '/te#how', '/te/', '/te/?utm=x#how'])(
+    'is on a generated page that is opened as %s',
+    (at) => {
+      const head = headWith(defaults, undefined, { path: '/te', at })
+      expect(head.title).toBe('Tea | Drupal')
+    }
+  )
+
+  test('is on a page whose address is spelled in another way', () => {
+    const own = { path: '/té', at: '/t%C3%A9' }
+    expect(headWith(defaults, undefined, own).title).toBe('Tea | Drupal')
+    const other = { path: '/té', at: '/oil' }
+    expect(headWith(defaults, undefined, other).title).toBe('Tea by post')
+  })
+
+  test('can name another page as the one to list', () => {
+    const canonical = (href) => headWith([link('canonical', href)]).link[0].href
+    expect(canonical(`${DRUPAL}/all-tea`)).toBe('https://a.test/all-tea')
+    expect(canonical('/all-tea')).toBe('https://a.test/all-tea')
+    expect(canonical('https://other.test/tea')).toBe('https://other.test/tea')
+  })
+
+  test('can be from a Drupal in a folder, or have a broken address', () => {
+    const baseUrl = `${DRUPAL}/cms`
+    const canonical = (href) =>
+      headWith([link('canonical', href)], undefined, { baseUrl }).link[0].href
+    expect(canonical(`${baseUrl}/all-tea?a=1`)).toBe(
+      'https://a.test/all-tea?a=1'
+    )
+    expect(canonical('/cms/all-tea')).toBe('https://a.test/all-tea')
+    expect(canonical('/cms')).toBe('https://a.test/')
+    expect(canonical('http://[')).toBe('http://[')
+  })
+
+  test('does not move the front page from its own address', () => {
+    // Drupal gives the alias of the page that is at the front.
+    const head = headWith(
+      [link('canonical', `${DRUPAL}/`)],
+      { path: '/' },
+      { path: '/' }
+    )
+    expect(head.link[0].href).toBe('https://a.test/')
+    const alias = headWith([link('canonical', `${DRUPAL}/home`)], { path: '/' })
+    expect(alias.link[0].href).toBe('https://a.test/')
+  })
+
+  test('keeps a page out of search, with no card drawn for it', () => {
+    const head = headWith([named('robots', 'noindex, nofollow')], undefined, {
+      cards: 'mark',
+      card: '',
+    })
+    expect(meta(head, 'robots')).toBe('noindex, nofollow')
+    expect(meta(head, 'og:image')).toBeUndefined()
+  })
+
+  test('adds the tags that the module has none of', () => {
+    const head = headWith([
+      named('keywords', 'tea, cups'),
+      property('article:tag', 'Green'),
+      property('article:tag', 'Hot'),
+      {
+        tag: 'meta',
+        attributes: { 'http-equiv': 'content-language', content: 'en' },
+      },
+      link('icon', `${DRUPAL}/files/icon.png`, { sizes: '32x32' }),
+    ])
+    expect(head.meta).toEqual(
+      expect.arrayContaining([
+        { hid: 'keywords', name: 'keywords', content: 'tea, cups' },
+        { hid: 'article:tag', property: 'article:tag', content: 'Green' },
+        { hid: 'article:tag-2', property: 'article:tag', content: 'Hot' },
+        {
+          hid: 'content-language',
+          'http-equiv': 'content-language',
+          content: 'en',
+        },
+      ])
+    )
+    expect(head.link[1]).toEqual({
+      hid: 'icon',
+      rel: 'icon',
+      href: `${DRUPAL}/files/icon.png`,
+      sizes: '32x32',
+    })
+  })
+
+  test('can add nothing but tags and links', () => {
+    const plain = headWith([])
+    const odd = [
+      { tag: 'script', attributes: { src: 'https://evil.test/a.js' } },
+      {
+        tag: 'meta',
+        attributes: { name: 'a', content: 'b', innerHTML: '<b>' },
+      },
+      {
+        tag: 'meta',
+        attributes: { schema_metatag: true, name: '@type', content: 'Event' },
+      },
+      { tag: 'link', attributes: { rel: 'stylesheet', href: '/a.css' } },
+      { tag: 'meta', attributes: { name: 'empty', content: '' } },
+      { tag: 'meta' },
+      null,
+    ]
+    const head = headWith(odd)
+    expect(head.meta).toEqual([
+      ...plain.meta,
+      { hid: 'a', name: 'a', content: 'b' },
+    ])
+    expect(head.link).toEqual(plain.link)
+    expect(head.script).toEqual([])
+  })
+
+  test('is that of the language the page is in', () => {
+    const head = headWith([named('title', 'Té')], undefined, {
+      path: '/es/te',
+      langcode: 'es',
+    })
+    expect(head.title).toBe('Té')
+  })
+
+  describe('of a page that asks Drupal for some fields', () => {
+    const type = 'node--article'
+    const startStore = (attributes) => {
+      const state = {
+        druxtRouter: { route: { props: { type, uuid: 'a' } } },
+        druxt: { resources: {} },
+      }
+      let subscriber
+      askForMetatag({
+        state,
+        subscribeAction: (given) => (subscriber = given),
+      })
+      return (payload) => {
+        const action = { type: 'druxt/getResource', payload }
+        subscriber.before(action)
+        state.druxt.resources = {
+          [type]: { a: { undefined: { data: { attributes } } } },
+        }
+        subscriber.after(action)
+        return payload.query
+      }
+    }
+    const params = (fields) => {
+      const { DrupalJsonApiParams } = require('drupal-jsonapi-params')
+      return new DrupalJsonApiParams()
+        .addInclude(['uid'])
+        .addFields(type, fields)
+    }
+
+    test('is asked for with them', () => {
+      const query = params(['title', 'body'])
+      const asked = startStore({ metatag: [] })({ type, id: 'a', query })
+      expect(asked.getQueryObject()).toMatchObject({
+        include: 'uid',
+        fields: { [type]: 'title,body,metatag' },
+      })
+      // The component's own query is as it was.
+      expect(query.getQueryObject().fields[type]).toBe('title,body')
+    })
+
+    test('is not asked for where it comes anyway, or for anything else', () => {
+      const ask = startStore({ metatag: [] })
+      expect(ask({ type, id: 'a' })).toBeUndefined()
+      const other = params(['title'])
+      expect(ask({ type, id: 'b', query: other })).toBe(other)
+      const has = params(['metatag'])
+      expect(ask({ type, id: 'a', query: has })).toBe(has)
+    })
+
+    test('is asked for once where Drupal has none', () => {
+      const ask = startStore({ title: 'Tea' })
+      const query = params(['title'])
+      expect(ask({ type, id: 'a', query })).not.toBe(query)
+      expect(ask({ type, id: 'a', query })).toBe(query)
+    })
+  })
+})

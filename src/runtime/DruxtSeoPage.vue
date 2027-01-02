@@ -14,7 +14,8 @@ export default {
   head() {
     const { error, label, isHomePath } = this.route || {}
     if (error) return this.$druxtSeo.head({ robots: 'noindex' })
-    if (!isHomePath) return this.$druxtSeo.head({ title: label })
+    // Metatag can have another title for it.
+    if (!isHomePath) return this.$druxtSeo.head({ fallback: { title: label } })
 
     // Drupal's path for the front page is not where visitors find it. Druxt
     // names the language of a route that has a prefix, and the root of a site

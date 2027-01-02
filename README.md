@@ -36,6 +36,8 @@ What search engines, share cards and assistants read of a
 
 - Gives each Druxt page its title, share tags and a canonical link to the
   frontend. Druxt's own canonical link names Drupal's address.
+- Uses the tags of Drupal's [Metatag](docs/heads.md#drupals-metatag) module,
+  where Drupal has it, with the site's address in place of Drupal's.
 - Has one helper for a component that knows more, such as a post's picture.
 - Draws a [share card](docs/cards.md) for each page, themed with a Druxt wrapper
   component.
@@ -89,8 +91,9 @@ To check it, open `dist/sitemap.xml` and `dist/llms.txt`. With `nuxt start`, ope
 
 ## A page's own head
 
-A page starts with its title from Drupal, and the site's description and share
-card. The wrapper component of a post can say more:
+A page starts with what Drupal's
+[Metatag](docs/heads.md#drupals-metatag) has for it. Without that, it has its
+title from Drupal, and the site's description and share card. The wrapper component of a post can say more:
 
 ```vue
 <!-- components/druxt/entity/node/article/Default.vue -->
@@ -108,9 +111,12 @@ export default {
   head() {
     const { title, body } = this.entity.attributes
     return this.$druxtSeo.head({
-      title,
-      description: this.$druxtSeo.describe((body || {}).summary),
       type: 'article',
+      // For a post that has nothing of its own in Drupal's Metatag.
+      fallback: {
+        title,
+        description: this.$druxtSeo.describe((body || {}).summary),
+      },
     })
   },
 }
@@ -154,8 +160,9 @@ These go under `druxt.seo`:
 - The files of a generated site change when it's next generated.
 - The sitemap of a site that runs has the pages you list, since a server can't
   tell which others exist.
-- Drupal's [Metatag](https://www.drupal.org/project/metatag) module isn't read.
-- There are no `hreflang` links between the languages of a page.
+- Drupal's [Metatag](https://www.drupal.org/project/metatag) gives tags for
+  content only. A listing or an error page has the module's own.
+- `hreflang` links come from Metatag. Without it there are none.
 
 ## Troubleshooting
 

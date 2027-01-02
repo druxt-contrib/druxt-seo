@@ -186,6 +186,44 @@ describe('the text of a document', () => {
   })
 })
 
+describe("a document with Drupal's Metatag", () => {
+  const tag = (name, content) => ({
+    tag: 'meta',
+    attributes: { name, content },
+  })
+  const first = async (metatag, entry) => {
+    const body = { summary: 'The summary.', processed: '<p>Text.</p>' }
+    drupal = await startDrupal({
+      'node--article': [node(1, { body, metatag })],
+    })
+    return (await read({ content: [{ ...blog, ...entry }] }))[0]
+  }
+
+  test('has its description, and the title of the post', async () => {
+    const tags = [tag('title', 'Post 1 | Site'), tag('description', 'Own.')]
+    expect(await first(tags)).toMatchObject({
+      title: 'Post 1',
+      description: 'Own.',
+    })
+  })
+
+  test('keeps what it has where Metatag has nothing', async () => {
+    const document = await first([])
+    expect(document.description).toBe('The summary.')
+    expect(document).not.toHaveProperty('robots')
+  })
+
+  test('gives way to what the site makes of it', async () => {
+    const entry = { document: () => ({ description: 'Ours.' }) }
+    const document = await first([tag('description', 'Own.')], entry)
+    expect(document.description).toBe('Ours.')
+  })
+
+  test('says what it asks of search engines', async () => {
+    expect((await first([tag('robots', 'noindex')])).robots).toBe('noindex')
+  })
+})
+
 test('a node with no alias has its own path', async () => {
   drupal = await startDrupal({ 'node--article': [node(7, { path: {} })] })
   expect((await read({ content: [blog] }))[0].path).toBe('/node/7')

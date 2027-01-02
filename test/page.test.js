@@ -57,6 +57,15 @@ test("the front page has the site's title and address", () => {
   expect(headOf('/frontpage', route)).toEqual(home)
 })
 
+test("a page's title from Drupal gives way to its Metatag", () => {
+  const head = jest.fn()
+  const call = (route) => {
+    DruxtSeoPage.head.call({ route, $druxtSeo: { head }, $route: {} })
+    return head.mock.calls.pop()[0]
+  }
+  expect(call({ label: 'Tea' })).toEqual({ fallback: { title: 'Tea' } })
+})
+
 test('the front page of a language has the address of the language', () => {
   const route = { label: 'Inicio', isHomePath: true }
   expect(headOf('/es/node', route, 'es').canonical).toBe('https://a.test/es')

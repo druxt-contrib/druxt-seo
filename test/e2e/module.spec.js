@@ -28,14 +28,15 @@ test.describe('the example application', () => {
     page,
   }) => {
     await page.goto('/quiet-tea')
-    await expect(page).toHaveTitle('Quiet tea')
+    // As Metatag has it by default, with the name of the Drupal site.
+    await expect(page).toHaveTitle('Quiet tea | druxt-seo')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'http://localhost:3000/quiet-tea'
     )
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
       'content',
-      'Quiet tea · Druxt SEO'
+      'Quiet tea | druxt-seo'
     )
     // From the site's wrapper component for a post.
     for (const name of ['name="description"', 'property="og:description"']) {
@@ -57,11 +58,53 @@ test.describe('the example application', () => {
   test('has the address of the page a visitor goes on to', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('link', { name: 'Green tea' }).first().click()
-    await expect(page).toHaveTitle('Green tea')
+    await expect(page).toHaveTitle('Green tea | druxt-seo')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'http://localhost:3000/green-tea'
     )
+  })
+
+  test("has an editor's own words from Metatag", async ({ page }) => {
+    // The server never sees what comes after the `#`.
+    await page.goto('/tagged-tea?from=mail#how')
+    await page.waitForFunction(() => window.$nuxt && window.$nuxt.$el)
+    await expect(page).toHaveTitle("The editor's tea")
+    const content = async (name) => {
+      const tag = page.locator(`meta[${name}]`)
+      await expect(tag).toHaveCount(1)
+      return tag.getAttribute('content')
+    }
+    expect(await content('name="description"')).toBe('What the editor says.')
+    expect(await content('property="og:title"')).toBe('Tea to share')
+    expect(await content('property="og:description"')).toBe(
+      'What the editor says.'
+    )
+    expect(await content('name="keywords"')).toBe('tea, cups')
+    // What Metatag leaves out is the component's, and the module's.
+    expect(await content('property="og:type"')).toBe('article')
+    expect(await content('property="og:image"')).toContain('/og/tagged-tea.png')
+    const canonical = page.locator('link[rel="canonical"]')
+    await expect(canonical).toHaveCount(1)
+    await expect(canonical).toHaveAttribute(
+      'href',
+      'http://localhost:3000/tagged-tea'
+    )
+  })
+
+  test('keeps a post out of search for an editor', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/shy-tea')
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex'
+    )
+    await expect(page.locator('meta[property="og:image"]')).toHaveCount(0)
+    for (const name of ['/sitemap.xml', '/llms.txt', '/llms-full.txt']) {
+      expect(await (await request.get(name)).text()).not.toContain('shy-tea')
+    }
   })
 
   test('has files for search engines and assistants', async ({ request }) => {

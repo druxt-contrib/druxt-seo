@@ -55,6 +55,14 @@ describe('a card says what its page does', () => {
     expect(cardOf(html(whole), options).title).toBe('Only tea')
   })
 
+  test.each(['Tea | Shop', 'Tea - Shop', 'Tea – Shop'])(
+    'without the name in a whole title from Drupal, %s',
+    (shareTitle) => {
+      const page = { path: '/', shareTitle }
+      expect(cardOf(html(page), options).title).toBe('Tea')
+    }
+  )
+
   test.each([
     ['another picture', '/tea.jpg'],
     ['a card of its own', '/og/tea.png'],

@@ -162,6 +162,15 @@ describe('the pages of a running site', () => {
     expect(list({ ...site, documents })).toEqual(['/en'])
   })
 
+  test('are without what asks to stay out of search', () => {
+    const documents = [
+      { path: '/es', robots: 'noindex' },
+      { path: '/tea', robots: 'noindex, follow' },
+      { path: '/cups', robots: 'index, follow' },
+    ]
+    expect(list({ ...site, documents })).toEqual(['/en', '/cups'])
+  })
+
   test('are left out by an address in either spelling', () => {
     const documents = [{ path: '/t%C3%A9' }, { path: '/café/a' }]
     const exclude = ['/té', '/caf%C3%A9']

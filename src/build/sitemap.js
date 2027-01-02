@@ -34,7 +34,8 @@ const isExcluded = (path, pattern) => {
 /** Whether the site's options leave a page's `path` in the files. */
 const isOpen =
   ({ sitemap }) =>
-  ({ path }) =>
+  ({ path, robots }) =>
+    !isHidden(robots) &&
     !sitemap.exclude.some((pattern) => isExcluded(path, pattern))
 
 /**
@@ -82,7 +83,7 @@ const listPages = (options, { homes, documents }) => {
   // A home page can have a document too, which says whether to list it.
   const hidden = new Set(
     documents
-      .filter(({ sitemap }) => sitemap === false)
+      .filter(({ sitemap, robots }) => sitemap === false || isHidden(robots))
       .map(({ path }) => pageUrl('', path))
   )
   return [

@@ -23,6 +23,8 @@ It lists each page that:
 - doesn't ask to stay out of search with `noindex`
 - isn't in `sitemap.exclude`
 
+An editor can ask for `noindex` in [Drupal's Metatag](heads.md#drupals-metatag).
+
 A second address for a page, such as `/node/1`, has the canonical link of the
 first, so it's left out.
 
