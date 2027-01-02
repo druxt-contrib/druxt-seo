@@ -304,7 +304,7 @@ function server_pid_file(): string {
   // repo on the machine, letting one checkout's `stop` kill another
   // checkout's server (the pidfile written last wins). cwd is stable
   // here - every .devtools script runs from drupal/.
-  return sprintf('/tmp/druxt-module-template-drupal-php-server-%s.pid', hash('sha256', (string) getcwd()));
+  return sprintf('/tmp/druxt-seo-drupal-php-server-%s.pid', hash('sha256', (string) getcwd()));
 }
 
 /**
@@ -481,3 +481,50 @@ if (!function_exists('TemplateDevTools\quit') && !class_exists('PHPUnit\\Framewo
 
 }
 // @codeCoverageIgnoreEnd
+
+/**
+ * Creates the posts, for a Drupal that has started.
+ *
+ * Each one is a case for the end-to-end tests: a post on the front page, one
+ * that nothing links to, one that no visitor may see, one with words of its own
+ * in Metatag, and one that Metatag keeps out of search.
+ */
+function create_posts(): void {
+  \Drupal\field\Entity\FieldStorageConfig::create([
+    'field_name' => 'field_meta_tags',
+    'entity_type' => 'node',
+    'type' => 'metatag',
+  ])->save();
+  \Drupal\field\Entity\FieldConfig::create([
+    'field_name' => 'field_meta_tags',
+    'entity_type' => 'node',
+    'bundle' => 'article',
+    'label' => 'Meta tags',
+  ])->save();
+
+  $posts = [
+    ['Green tea', '/green-tea', TRUE, TRUE],
+    ['Quiet tea', '/quiet-tea', TRUE, FALSE],
+    ['Secret tea', '/secret-tea', FALSE, FALSE],
+    ['Tagged tea', '/tagged-tea', TRUE, FALSE, [
+      'title' => 'The editor\'s tea',
+      'description' => 'What the editor says.',
+      'og_title' => 'Tea to share',
+      'canonical_url' => '[node:url]',
+      'keywords' => 'tea, cups',
+    ]],
+    ['Shy tea', '/shy-tea', TRUE, FALSE, ['robots' => 'noindex']],
+  ];
+  foreach ($posts as $post) {
+    [$title, $alias, $published, $promoted] = $post;
+    \Drupal\node\Entity\Node::create([
+      'type' => 'article',
+      'title' => $title,
+      'path' => ['alias' => $alias],
+      'body' => ['summary' => "$title in a line.", 'value' => "<p>All about $title.</p><h2>How</h2><p>See <a href='/green-tea'>green tea</a>.</p>", 'format' => 'basic_html'],
+      'status' => $published,
+      'promote' => $promoted,
+      'field_meta_tags' => metatag_data_encode($post[4] ?? []),
+    ])->save();
+  }
+}

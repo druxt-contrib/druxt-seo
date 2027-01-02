@@ -21,3 +21,10 @@ example/drupal/vendor/
 example/drupal/web/
 example/nuxt/dist/
 example/nuxt/.nuxt/
+
+# Lodash templates Nuxt fills in; not JavaScript until it does.
+src/templates
+
+# The documentation site stages copies of docs/ to build from.
+docs-site/.docs-content
+docs-site/dist

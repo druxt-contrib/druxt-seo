@@ -22,9 +22,22 @@ function readDotenvBaseUrl() {
 const baseUrl =
   process.env.DRUXT_BASE_URL ||
   readDotenvBaseUrl() ||
-  'http://druxt-module-template.ddev.site'
+  'http://druxt-seo.ddev.site'
 
 export default {
-  buildModules: ['druxt', 'druxt-module-template'],
-  druxt: { baseUrl },
+  // No pages/ folder: Druxt's router renders every path, and the module gives
+  // each one its title, canonical link and share tags.
+  modules: ['druxt-site', '@druxt-contrib/seo'],
+  druxt: {
+    baseUrl,
+    seo: {
+      siteUrl: process.env.SITE_URL || 'http://localhost:3000',
+      name: 'Druxt SEO',
+      title: 'Druxt SEO example',
+      description: 'A Drupal site with a Druxt frontend.',
+      cards: { colors: { accent: '#0b7a4b' } },
+      sections: [{ path: '/about', description: 'About the tea.' }],
+      content: [{ type: 'node--article', label: 'Posts', sort: 'title' }],
+    },
+  },
 }

@@ -2,7 +2,7 @@ module.exports = {
   collectCoverage: true,
   collectCoverageFrom: ['src/**/*.{js,vue}'],
   coverageDirectory: './coverage/',
-  // A floor, not a target. These are the measured baseline of this template's
+  // A floor, not a target. These are the measured baseline of this module's
   // own tests, rounded down: raise them as coverage genuinely improves, and
   // never lower them to make a merge request pass. Collecting coverage without
   // a threshold is the shape this replaces, and it enforces nothing while
@@ -19,7 +19,14 @@ module.exports = {
       lines: 100,
     },
   },
-  coveragePathIgnorePatterns: ['/dist/', '/node_modules/'],
+  coveragePathIgnorePatterns: [
+    '/dist/',
+    '/node_modules/',
+    '/src/templates/',
+    // Runs in a process of its own, where Jest can't count. The tests of the
+    // cards draw through it.
+    '/src/cards/worker.js',
+  ],
   moduleFileExtensions: ['js', 'json', 'vue'],
   modulePathIgnorePatterns: ['/example/'],
   testEnvironment: 'jsdom',
@@ -29,5 +36,5 @@ module.exports = {
     '^.+\\.(mjs)$': 'esbuild-jest',
     '^.+\\.(vue)$': 'vue-jest',
   },
-  transformIgnorePatterns: ['/node_modules/(?!(druxt)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!druxt(-[a-z]+)?/)'],
 }

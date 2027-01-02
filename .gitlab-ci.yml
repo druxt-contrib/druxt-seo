@@ -1,6 +1,6 @@
 ---
-# CI for the Druxt module template, and the shape every Druxt module repository
-# is expected to have. A job whose purpose is not obvious says why it exists.
+# CI for the Druxt SEO module. A job whose purpose is not obvious says why it
+# exists.
 #
 # GitHub Actions (.github/workflows/ci.yml) runs the same lint and test set,
 # because this repository is mirrored and releases are cut there. Keep the two
@@ -258,6 +258,25 @@ test:unit:
   # visible to a reviewer who was never going to open the job log.
   coverage: '/All files\s*\|\s*([\d.]+)/'
 
+test:pack:
+  extends: .node
+  stage: test
+  needs: []
+  script:
+    - section_start "build" "Building the module"
+    - npm run build
+    - section_end "build"
+    - section_start "pack" "Packing and installing the tarball"
+    # A published install runs the package's own scripts and reads its files
+    # allowlist; a file:/link install and the unit tests do neither, so this is
+    # the only job that proves the package a consumer downloads can install.
+    - npm pack
+    - mkdir -p "$CI_PROJECT_DIR/pack-check" && mv ./*.tgz "$CI_PROJECT_DIR/pack-check/pkg.tgz"
+    - cd "$CI_PROJECT_DIR/pack-check" && npm init -y > /dev/null
+    - npm install ./pkg.tgz druxt@0.26.0 vue@2.7.16 --legacy-peer-deps --no-audit --no-fund
+    - bash "$CI_PROJECT_DIR/scripts/check-pack.sh" "$CI_PROJECT_DIR/pack-check"
+    - section_end "pack"
+
 #
 # --- Example ---
 #
@@ -420,6 +439,8 @@ secret-detection:
   interruptible: true
   dependencies: []
   variables:
+    # A runner's reused clone keeps commits that a branch no longer has.
+    GIT_STRATEGY: clone
     GITLEAKS_VERSION: '8.30.1'
     GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
   script:

@@ -1,7 +1,7 @@
 # Agent instructions
 
-Starting point for a Druxt module, and the reference for how every Druxt
-module is set up.
+Page heads, share cards, a sitemap, `robots.txt` and `llms.txt` for a Druxt site, from
+Drupal's content.
 
 ## Rules
 
@@ -38,14 +38,16 @@ and OpenCode. Where a tool has no MCP support, use
 
 ## Layout
 
-| Path               | Purpose                                                                 |
-| ------------------ | ----------------------------------------------------------------------- |
-| `src/`             | The module. `index.js` is the Nuxt module, `components/` its components |
-| `test/`            | Unit tests. `test/e2e/` is Playwright, and is not run by `npm test`     |
-| `example/`         | Drupal 11 on SQLite and a Nuxt application that loads the module        |
-| `scripts/`         | Repository tooling, excluded from the package                           |
-| `.githooks/`       | Committed hooks, enabled by `npm install`                               |
-| `.gitlab/scripts/` | Content checks and merge-request automation, shared by Druxt modules    |
+| Path               | Purpose                                                                                            |
+| ------------------ | -------------------------------------------------------------------------------------------------- |
+| `src/`             | The module: `lib/` for both sides, `runtime/` for pages, `build/` for files, `cards/` for pictures |
+| `test/`            | Unit tests. `test/e2e/` is Playwright, and is not run by `npm test`                                |
+| `docs/`            | User documentation beyond the README                                                               |
+| `docs-site/`       | Builds the README and `docs/` into the documentation site                                          |
+| `example/`         | Drupal 11 on SQLite and a Nuxt application that loads the module                                   |
+| `scripts/`         | Repository tooling, excluded from the package                                                      |
+| `.githooks/`       | Committed hooks, enabled by `npm install`                                                          |
+| `.gitlab/scripts/` | Content checks and merge-request automation, shared by Druxt modules                               |
 
 ## Commands
 
